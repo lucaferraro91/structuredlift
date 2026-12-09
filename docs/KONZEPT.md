@@ -1,0 +1,48 @@
+# Kraft-App – Konzept (Stand 9.12.2026)
+
+Eigene Krafttraining-App für iPhone + Apple Watch. Ausgangslage: Luca nutzt heute HeavySet (Lifetime-Abo,
+Daten seit Nov 2016). Vorbild für die Funktionen, **kein Nachbau**: eigener Name, eigenes Aussehen, eigener Code.
+Referenz-Screenshots (privat, nicht ins Repo): OneDrive\temp\Heavyset\IMG_0621–0634.PNG
+
+## Ziele (was HeavySet nicht kann)
+1. **Training auf der Apple Watch starten** – statt der Apple-Fitness-App; Puls + Kalorien laufen mit.
+2. **Apple Health**: Workout «Krafttraining» mit Dauer, Puls, Energie.
+3. **Strava**: Aktivität «WeightTraining», Sätze in der Beschreibung (z. B. «Deadlift 60×5, 100×3, 135×3»).
+4. Alle bisherigen HeavySet-Daten übernehmen (CSV-Export von HeavySet → Import).
+
+## Funktionen (aus der heutigen Nutzung)
+- **Programme / Routinen**: z. B. 5/3/1 First Set Last mit Woche 1–3 + Deload; Übungen mit Sätzen, Wdh., % Intensität,
+  «5+» (AMRAP), Übung überspringen, Routine nur für das heutige Training ändern.
+- **Training Max** pro Übung; Gewicht = Training Max × Intensität, gerundet (kg 0,5 / lb 1).
+- **Logger**: Satz-Nummer, kg, Wdh., grosser LOG-Knopf; Vorschlag aus Programm bzw. letztem Training;
+  Pausen-Timer (1:00, 2:00, ±0:15), Vibration/Hinweis auf Uhr und Handy.
+- **Verlauf einer Übung** im Logger: letzte Trainings mit allen Sätzen und Max-Gewicht.
+- **Kennzahlen** pro Training: Volumen, 1RM geschätzt, Max-Gewicht, Sätze, Wdh.
+- **Fortschritt**: Diagramm über die Jahre (Max-Gewicht, 1RM, Volumen), Bestleistungen (1/3/5/6 Rep Max),
+  Volumengruppen (Arme, Rücken, Beine …).
+- **Kalender / Verlauf** aller Trainings.
+- **Übungen**: Name, Notizen, zeitbasiert (Sekunden statt Wdh.), einseitig (doppeltes Volumen), Grundgewicht
+  (z. B. Schlitten, Körpergewicht), Training Max.
+- **Einstellungen**: Einheiten metrisch/imperial, Rundung, Timer, Bestleistungs-Meldungen, Hell/Dunkel,
+  Daten sichern (iCloud) und CSV-Export.
+
+## Technik
+- SwiftUI für iPhone und watchOS, Daten lokal (SwiftData), Sync Handy ↔ Uhr über WatchConnectivity.
+- HealthKit: HKWorkoutSession auf der Uhr (Kraft = .traditionalStrengthTraining).
+- Strava: OAuth über ASWebAuthenticationSession; Token-Tausch über den bestehenden Endpunkt
+  structuredride.com/api/strava/token (Secret bleibt bei Cloudflare). Upload: POST /api/v3/activities
+  (sport_type WeightTraining, elapsed_time, description mit Sätzen).
+- Datenschutz: keine Konten, keine Werbung, keine Analyse; Daten bleiben auf dem Gerät / in iCloud des Nutzers.
+
+## Reihenfolge
+1. Mac einrichten (Luca), Xcode-Projekt mit iOS- + watchOS-Ziel anlegen.
+2. Datenmodell + HeavySet-CSV-Import (echte Daten von Anfang an).
+3. Logger + Timer auf dem iPhone.
+4. Watch: Training starten, Sätze loggen, HealthKit.
+5. Programme (5/3/1), Fortschritt, Kalender.
+6. Strava-Upload.
+
+## Offen
+- Name der App.
+- HeavySet-CSV-Export erstellen (Settings → Manage Data) und in OneDrive\temp legen – für den Import.
+- Apple Developer Program (99 USD/Jahr) nötig für Watch auf eigenem Gerät länger als 7 Tage und für TestFlight.
