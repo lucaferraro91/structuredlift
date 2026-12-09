@@ -8,7 +8,9 @@ Referenz-Screenshots (privat, nicht ins Repo): OneDrive\temp\Heavyset\IMG_0621�
 1. **Training auf der Apple Watch starten** – statt der Apple-Fitness-App; Puls + Kalorien laufen mit.
 2. **Apple Health**: Workout «Krafttraining» mit Dauer, Puls, Energie.
 3. **Strava**: Aktivität «WeightTraining», Sätze in der Beschreibung (z. B. «Deadlift 60×5, 100×3, 135×3»).
-4. Alle bisherigen HeavySet-Daten übernehmen (CSV-Export von HeavySet → Import).
+4. Bisherige HeavySet-Trainings übernehmen (CSV-Export von HeavySet → Import). Die bestehenden Programme werden
+   **nicht** übernommen; stattdessen kann die App Programme im HeavySet-Format importieren/exportieren
+   (Format liefert Luca).
 
 ## Funktionen (aus der heutigen Nutzung)
 - **Programme / Routinen**: z. B. 5/3/1 First Set Last mit Woche 1–3 + Deload; Übungen mit Sätzen, Wdh., % Intensität,
@@ -44,5 +46,6 @@ Referenz-Screenshots (privat, nicht ins Repo): OneDrive\temp\Heavyset\IMG_0621�
 
 ## Offen
 - Name der App.
+- HeavySet-Programmformat (Import/Export) – liefert Luca.
 - HeavySet-CSV-Export erstellen (Settings → Manage Data) und in OneDrive\temp legen – für den Import.
 - Apple Developer Program (99 USD/Jahr) nötig für Watch auf eigenem Gerät länger als 7 Tage und für TestFlight.
