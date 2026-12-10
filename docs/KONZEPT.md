@@ -49,3 +49,10 @@ Referenz-Screenshots (privat, nicht ins Repo): OneDrive\temp\Heavyset\IMG_0621�
 - ~~HeavySet-Programmformat~~ → erhalten 10.12., Import/Export in StructuredliftCore (HeavySetRoutines).
 - HeavySet-CSV-Export erstellen (Settings → Manage Data) und in OneDrive\temp legen – für den Import.
 - Apple Developer Program (99 USD/Jahr) nötig für Watch auf eigenem Gerät länger als 7 Tage und für TestFlight.
+
+## Ideen für später (Luca, 10.12.2026)
+- **Kraft und Tempo messen (Velocity Based Training)** mit der Apple Watch (CoreMotion während der HKWorkoutSession):
+  Kraft = Gewicht × (g + Beschleunigung), dazu Geschwindigkeit und Leistung je Wiederholung. Geschwindigkeit pro
+  Wiederholung zeigt Ermüdung und erlaubt eine 1RM-Schätzung ohne Maximalversuch. Grenzen: Uhr am Handgelenk statt an
+  der Stange (gut bei Bank, Press, Deadlift), Drift beim Aufsummieren → pro Wiederholung zurücksetzen; ~10 % Genauigkeit.
+- **Wiederholungen zählen** mit der Watch (nur als Vorschlag, Bestätigung mit LOG) – war ein Gedanke, nicht vorrangig.
