@@ -46,6 +46,6 @@ Referenz-Screenshots (privat, nicht ins Repo): OneDrive\temp\Heavyset\IMG_0621�
 
 ## Offen
 - ~~Name der App~~ → **Structuredlift** (Luca, 10.12.2026).
-- HeavySet-Programmformat (Import/Export) – liefert Luca.
+- ~~HeavySet-Programmformat~~ → erhalten 10.12., Import/Export in StructuredliftCore (HeavySetRoutines).
 - HeavySet-CSV-Export erstellen (Settings → Manage Data) und in OneDrive\temp legen – für den Import.
 - Apple Developer Program (99 USD/Jahr) nötig für Watch auf eigenem Gerät länger als 7 Tage und für TestFlight.
