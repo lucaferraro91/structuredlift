@@ -5,3 +5,7 @@ DerivedData/
 build/
 .env
 *.csv
+.build/
+.swiftpm/
+Package.resolved
+*.csv
