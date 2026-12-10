@@ -1,4 +1,4 @@
-# Kraft-App – Konzept (Stand 9.12.2026)
+# Structuredlift – Konzept (Stand 9.12.2026, Name seit 10.12.)
 
 Eigene Krafttraining-App für iPhone + Apple Watch. Ausgangslage: Luca nutzt heute HeavySet (Lifetime-Abo,
 Daten seit Nov 2016). Vorbild für die Funktionen, **kein Nachbau**: eigener Name, eigenes Aussehen, eigener Code.
@@ -45,7 +45,7 @@ Referenz-Screenshots (privat, nicht ins Repo): OneDrive\temp\Heavyset\IMG_0621�
 6. Strava-Upload.
 
 ## Offen
-- Name der App.
+- ~~Name der App~~ → **Structuredlift** (Luca, 10.12.2026).
 - HeavySet-Programmformat (Import/Export) – liefert Luca.
 - HeavySet-CSV-Export erstellen (Settings → Manage Data) und in OneDrive\temp legen – für den Import.
 - Apple Developer Program (99 USD/Jahr) nötig für Watch auf eigenem Gerät länger als 7 Tage und für TestFlight.
