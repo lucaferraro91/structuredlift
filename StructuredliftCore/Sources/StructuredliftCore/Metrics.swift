@@ -78,6 +78,19 @@ public enum Metrics {
         }
     }
 
+    /// Volumen je Volumengruppe im Zeitraum (eine Übung in zwei Gruppen zählt in beiden).
+    public static func volumeByGroup(in log: TrainingLog, from: Date = .distantPast, to: Date = .distantFuture) -> [String: Double] {
+        var out: [String: Double] = [:]
+        for w in log.workouts where w.start >= from && w.start < to {
+            for s in w.sets {
+                guard let ex = log.exercise(s.exerciseID) else { continue }
+                let v = volume(s, ex)
+                for g in ex.volumeGroups { out[g, default: 0] += v }
+            }
+        }
+        return out
+    }
+
     /// Ist dieser Satz eine neue Bestleistung (höheres geschätztes 1RM als alles davor)?
     public static func isPersonalRecord(_ set: LoggedSet, in log: TrainingLog) -> Bool {
         let ex = log.exercise(set.exerciseID)

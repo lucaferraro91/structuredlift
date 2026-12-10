@@ -61,6 +61,12 @@ Date,Workout Name,Exercise Name,Reps,Weight (kg),Weight (lb),Notes,Duration
     // Deadlift 300 + 300 + 405, Plank 0, Lunges 8×20×2 = 320
     #expect(s.volumeKg == 1325)
     #expect(s.sets == 5)
+
+    let dl = log.exercises.firstIndex { $0.name == "Deadlift" }!
+    log.exercises[dl].volumeGroups = ["Back", "Legs"]
+    log.exercises[log.exercises.firstIndex(of: log.exercise(named: "Lunges")!)!].volumeGroups = ["Legs"]
+    let g = Metrics.volumeByGroup(in: log)
+    #expect(g["Back"] == 1005 && g["Legs"] == 1325)
 }
 
 @Test func repMaxesAndRecords() throws {
@@ -114,6 +120,16 @@ func realExportImports() throws {
     print("Echter Export: \(report.rows) Sätze, \(log.workouts.count) Trainings, \(log.exercises.count) Übungen, \(report.skipped.count) übersprungen")
     #expect(report.skipped.isEmpty)
     #expect(log.workouts.count > 100)
+    // Vergleich mit HeavySet (Screenshots 9.12.): Deadlift-Bestleistungen und Training vom 26.11.2026
+    let dl = log.exercise(named: "Deadlift")!.id
+    let fmt = DateFormatter(); fmt.dateFormat = "yyyy-MM-dd"; fmt.timeZone = .current
+    let rm = Metrics.repMaxes(of: dl, in: log)
+    #expect(rm.map(\.weightKg) == [165, 155, 150, 142.5])
+    #expect(rm.map { fmt.string(from: $0.date) } == ["2017-02-27", "2017-02-20", "2017-03-06", "2018-11-11"])
+    let nov26 = Metrics.history(of: dl, in: log).first { fmt.string(from: $0.date) == "2026-11-26" }
+    #expect(nov26?.sets.map { "\(StravaActivity.num($0.weightKg))×\($0.reps)" }.joined(separator: ", ")
+            == "60×5, 100×3, 110×3, 120×3, 135×3")
+    #expect(nov26?.maxWeightKg == 135)
     // Export → Import ergibt dieselben Sätze
     let again = try HeavySetCSV.parse(HeavySetCSV.export(log)).0
     #expect(again.workouts.flatMap(\.sets).count == report.rows)

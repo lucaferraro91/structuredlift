@@ -27,18 +27,22 @@ public struct Exercise: Codable, Sendable, Hashable, Identifiable {
     public var baseWeightKg: Double
     /// Training Max in kg (für Programme wie 5/3/1), falls gesetzt.
     public var trainingMaxKg: Double?
-    /// Muskelgruppe für die Volumen-Auswertung.
-    public var group: MuscleGroup?
+    /// Volumengruppen für die Auswertung (eine Übung kann mehrere haben, z. B. Squat: Legs + Torso).
+    public var volumeGroups: [String]
+    /// Archiviert: erscheint nicht mehr in der Übungsliste, bleibt aber in Verlauf und Routinen.
+    public var isArchived: Bool
 
     public init(id: UUID = UUID(), name: String, notes: String = "", isTimed: Bool = false, isUnilateral: Bool = false,
-                baseWeightKg: Double = 0, trainingMaxKg: Double? = nil, group: MuscleGroup? = nil) {
+                baseWeightKg: Double = 0, trainingMaxKg: Double? = nil, volumeGroups: [String] = [], isArchived: Bool = false) {
         self.id = id; self.name = name; self.notes = notes; self.isTimed = isTimed; self.isUnilateral = isUnilateral
-        self.baseWeightKg = baseWeightKg; self.trainingMaxKg = trainingMaxKg; self.group = group
+        self.baseWeightKg = baseWeightKg; self.trainingMaxKg = trainingMaxKg
+        self.volumeGroups = volumeGroups; self.isArchived = isArchived
     }
 }
 
-public enum MuscleGroup: String, Codable, Sendable, CaseIterable {
-    case chest, back, shoulders, arms, legs, core, fullBody
+/// Vorgeschlagene Volumengruppen (frei erweiterbar, wie in den Einstellungen).
+public enum VolumeGroups {
+    public static let defaults = ["Arms", "Back", "Biceps", "Chest", "Hamstrings", "Legs", "Quads", "Shoulders", "Torso", "Triceps", "Core"]
 }
 
 /// Ein geloggter Satz.
