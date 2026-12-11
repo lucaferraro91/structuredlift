@@ -43,6 +43,13 @@ targets:
         INFOPLIST_KEY_NSHealthShareUsageDescription: "Structuredlift liest Puls und Energie deiner Krafttrainings aus Apple Health."
         INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Structuredlift speichert deine Krafttrainings als Workout in Apple Health."
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_UIUserInterfaceStyle: Dark
+    info:
+      path: App/iOS/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts: [barlow-400.ttf, barlow-500.ttf, barlow-600.ttf, barlow-700.ttf, barlowcond-600.ttf, barlowcond-700.ttf]
   StructuredliftWatch:
     type: application
     platform: watchOS

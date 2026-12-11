@@ -8,13 +8,13 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("1RM-Rechner (Epley)") {
+            WebList {
+                WebSection("1RM-Rechner (Epley)") {
                     Stepper("Gewicht: \(weight, specifier: "%.1f") kg", value: $weight, in: 0...500, step: 2.5)
                     Stepper("Wiederholungen: \(reps)", value: $reps, in: 1...30)
                     LabeledContent("Geschätztes 1RM") {
                         if let orm = Metrics.estimatedOneRepMax(weightKg: weight, reps: reps) {
-                            Text("\(orm, specifier: "%.1f") kg").bold()
+                            Text("\(orm, specifier: "%.1f") kg").font(Theme.heading(.title3)).foregroundStyle(Theme.text)
                         } else {
                             Text("–")
                         }
@@ -22,7 +22,10 @@ struct ContentView: View {
                 }
                 Section {
                     Label("Grundgerüst – Logger, Verlauf und Programme folgen.", systemImage: "hammer")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Theme.muted)
+                }
+                WebSection("App") {
+                    NavigationLink { AboutView() } label: { Label("Über die App", systemImage: "info.circle") }
                 }
             }
             .navigationTitle("Structuredlift")

@@ -1,0 +1,126 @@
+// Aussehen wie structuredride.com (src/site/site.css) und die Bike Sim Companion: immer dunkel, Gelb-Akzent, Barlow.
+import SwiftUI
+import UIKit
+
+enum Theme {
+    static let bg = Color(hex: 0x0e1820)
+    static let panel = Color(hex: 0x15232e)
+    static let panel2 = Color(hex: 0x1b2c39)
+    static let text = Color(hex: 0xeef3f6)
+    static let muted = Color(hex: 0xa0b2bf)
+    static let line = Color.white.opacity(0.12)
+    static let accent = Color(hex: 0xf5b700)
+    static let accentText = Color(hex: 0x0e1820)
+
+    enum Weight { case regular, medium, semibold }
+    /// Fliesstext: Barlow, wächst mit Dynamic Type.
+    static func text(_ style: Font.TextStyle = .body, _ weight: Weight = .regular) -> Font {
+        let name = switch weight { case .regular: "Barlow-Regular"; case .medium: "Barlow-Medium"; case .semibold: "Barlow-SemiBold" }
+        return .custom(name, size: size(style), relativeTo: style)
+    }
+    /// Überschriften, Titel und Beschriftungen: Barlow Condensed 600/700.
+    static func heading(_ style: Font.TextStyle = .headline, bold: Bool = true) -> Font {
+        .custom(bold ? "BarlowCondensed-Bold" : "BarlowCondensed-SemiBold", size: size(style), relativeTo: style)
+    }
+    static func size(_ style: Font.TextStyle) -> CGFloat {
+        switch style {
+        case .largeTitle: 34
+        case .title: 28
+        case .title2: 22
+        case .title3: 20
+        case .headline, .body: 17
+        case .callout: 16
+        case .subheadline: 15
+        case .footnote: 13
+        case .caption: 12
+        case .caption2: 11
+        @unknown default: 17
+        }
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255, blue: Double(hex & 0xff) / 255)
+    }
+}
+
+/// Liste/Formular im Website-Look: Hintergrund `bg`, Zeilen auf `panel`, Trennlinien `line`.
+struct WebList<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        List {
+            Group { content }
+                .listRowBackground(Theme.panel)
+                .listRowSeparatorTint(Theme.line)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg)
+    }
+}
+
+/// Abschnitts-Überschrift wie die Beschriftungen der Website: Barlow Condensed, Grossbuchstaben, gesperrt.
+struct Hdr: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(text.uppercased()).font(Theme.heading(.footnote, bold: false)).tracking(1.4).foregroundStyle(Theme.muted)
+    }
+}
+
+struct WebSection<Content: View>: View {
+    let title: String
+    @ViewBuilder var content: Content
+    init(_ title: String, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
+    var body: some View { Section { content } header: { Hdr(title) } }
+}
+
+/// Navigationsleiste im Website-Look (durchsichtig – mit deckendem Hintergrund blendet iOS den grossen Titel aus).
+@MainActor enum WebAppearance {
+    static func apply() {
+        func font(_ name: String, _ size: CGFloat, _ style: UIFont.TextStyle) -> UIFont {
+            UIFontMetrics(forTextStyle: style).scaledFont(for: UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: .bold))
+        }
+        let text = UIColor(Theme.text)
+        let nav = UINavigationBarAppearance()
+        nav.configureWithTransparentBackground()
+        nav.titleTextAttributes = [.font: font("BarlowCondensed-Bold", 19, .headline), .foregroundColor: text, .kern: 0.6]
+        nav.largeTitleTextAttributes = [.font: font("BarlowCondensed-Bold", 34, .largeTitle), .foregroundColor: text, .kern: 0.6]
+        let plain = [NSAttributedString.Key.font: font("Barlow-Medium", 17, .body)]
+        nav.buttonAppearance.normal.titleTextAttributes = plain
+        nav.backButtonAppearance.normal.titleTextAttributes = plain
+        UINavigationBar.appearance().standardAppearance = nav
+        UINavigationBar.appearance().scrollEdgeAppearance = nav
+        UINavigationBar.appearance().compactAppearance = nav
+    }
+}
+
+/// Über die App: Version und Lizenz der Schriften (SIL Open Font License verlangt den Lizenztext).
+struct AboutView: View {
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
+    }
+    private var license: String {
+        Bundle.main.url(forResource: "LICENSE", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+            ?? "Lizenztext nicht gefunden."
+    }
+    var body: some View {
+        WebList {
+            Section {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("STRUCTUREDLIFT").font(Theme.heading(.title2)).tracking(0.9)
+                    Text("Version \(version)").font(Theme.text(.footnote)).foregroundStyle(Theme.muted)
+                }
+            }
+            WebSection("Schriften") {
+                Text("Die App verwendet **Barlow** und **Barlow Condensed** – wie structuredride.com. Copyright 2017 The Barlow Project Authors. Lizenz: SIL Open Font License 1.1.")
+                DisclosureGroup("Lizenztext anzeigen") {
+                    Text(license).font(Theme.text(.caption)).foregroundStyle(Theme.muted).textSelection(.enabled)
+                }
+            }
+        }
+        .navigationTitle("Über die App")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
