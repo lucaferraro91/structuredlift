@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Bindable var store: LiftStore
     @State private var picking = false
     @State private var pendingURL: URL?
+    @State private var pendingText: String?
     @State private var askReplace = false
     @State private var exportURL: URL?
 
@@ -35,6 +36,12 @@ struct SettingsView: View {
                         HStack { Label("Trainings importieren (CSV)", systemImage: "square.and.arrow.down"); if store.busy { Spacer(); ProgressView() } }
                     }
                     .disabled(store.busy)
+                    HStack {
+                        Text("Aus Zwischenablage")
+                        Spacer()
+                        ClipboardPaste { pasted($0) }
+                    }
+                    .disabled(store.busy)
                     if let exportURL {
                         ShareLink(item: exportURL) { Label("CSV teilen oder sichern", systemImage: "square.and.arrow.up") }
                     } else {
@@ -44,11 +51,11 @@ struct SettingsView: View {
                         .disabled(store.log.workouts.isEmpty)
                     }
                     if let m = store.message {
-                        Label(m, systemImage: m.hasPrefix("Importiert") ? "checkmark.circle" : "exclamationmark.triangle")
+                        Label(m, systemImage: m.hasPrefix("Importiert") || m.hasPrefix("Pläne importiert") ? "checkmark.circle" : "exclamationmark.triangle")
                             .font(Theme.text(.subheadline))
                     }
                 } header: { Hdr("Daten") } footer: {
-                    Text("Import: CSV mit Datum, Training, Übung, Wiederholungen und Gewicht – z. B. der Export einer anderen Trainings-App. Der Export hat dasselbe Format und lässt sich wieder einlesen (Sicherung, Umzug aufs neue iPhone). Alles bleibt auf diesem iPhone – keine Konten, kein Server.")
+                    Text("Import: CSV mit Datum, Training, Übung, Wiederholungen und Gewicht – z. B. der Export einer anderen Trainings-App. «Einfügen» nimmt den Text aus der Zwischenablage und erkennt selbst, ob es Trainings (CSV) oder Pläne sind. Der Export hat dasselbe Format und lässt sich wieder einlesen (Sicherung, Umzug aufs neue iPhone). Alles bleibt auf diesem iPhone – keine Konten, kein Server.")
                 }
                 WebSection("App") {
                     NavigationLink { AboutView() } label: { Label("Über die App", systemImage: "info.circle") }
@@ -58,17 +65,34 @@ struct SettingsView: View {
             .fileImporter(isPresented: $picking, allowedContentTypes: [.commaSeparatedText, .plainText]) { r in
                 guard case .success(let url) = r else { return }
                 if store.log.workouts.isEmpty { Task { await store.importCSV(url, replace: true) } }
-                else { pendingURL = url; askReplace = true }
+                else { pendingURL = url; pendingText = nil; askReplace = true }
             }
             .confirmationDialog("Es sind schon \(Fmt.int(store.log.workouts.count)) Trainings gespeichert.", isPresented: $askReplace,
                                 titleVisibility: .visible) {
-                Button("Neue Trainings hinzufügen") { if let u = pendingURL { Task { await store.importCSV(u, replace: false) } } }
-                Button("Alles ersetzen", role: .destructive) { if let u = pendingURL { Task { await store.importCSV(u, replace: true) } } }
+                Button("Neue Trainings hinzufügen") { runPending(replace: false) }
+                Button("Alles ersetzen", role: .destructive) { runPending(replace: true) }
                 Button("Abbrechen", role: .cancel) {}
             } message: {
                 Text("«Hinzufügen» übernimmt nur Trainings, die noch fehlen. «Ersetzen» löscht die bisherigen Daten in der App.")
             }
             .onChange(of: store.log.workouts.count) { exportURL = nil }
+        }
+    }
+
+    private func runPending(replace: Bool) {
+        if let t = pendingText { Task { await store.importCSV(text: t, replace: replace) } }
+        else if let u = pendingURL { Task { await store.importCSV(u, replace: replace) } }
+        pendingText = nil; pendingURL = nil
+    }
+
+    /// Eingefügter Text: Pläne gleich übernehmen, Trainings wie beim Datei-Import (hinzufügen oder ersetzen).
+    private func pasted(_ text: String?) {
+        switch LiftStore.kind(of: text) {
+        case .empty: store.message = "In der Zwischenablage ist kein Text."
+        case .plans: store.importPlans(text: text!)
+        case .trainings:
+            if store.log.workouts.isEmpty { Task { await store.importCSV(text: text!, replace: true) } }
+            else { pendingText = text; pendingURL = nil; askReplace = true }
         }
     }
 }

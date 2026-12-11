@@ -76,6 +76,18 @@ struct PlanBrowser: View {
                     }
                 } header: { if !path.isEmpty { Hdr(path.last!) } }
             }
+            if path.isEmpty {
+                Section {
+                    HStack {
+                        Text("Pläne aus Zwischenablage")
+                        Spacer()
+                        ClipboardPaste { t in
+                            if LiftStore.kind(of: t) == .plans { store.importPlans(text: t!) }
+                            else { store.message = "In der Zwischenablage sind keine Pläne (Zeilen mit «## Name»)." }
+                        }
+                    }
+                } footer: { Text("Plan-Text kopieren (z. B. aus einer Notiz oder Mail) und hier einfügen.") }
+            }
             if folders.isEmpty && plans.isEmpty {
                 Section {
                     Label(path.isEmpty
@@ -97,7 +109,7 @@ struct PlanBrowser: View {
             if path.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
-                        Button { importing = true } label: { Label("Pläne importieren (Text)", systemImage: "square.and.arrow.down") }
+                        Button { importing = true } label: { Label("Pläne importieren (Datei)", systemImage: "square.and.arrow.down") }
                         Button {
                             exportURL = try? store.exportPlans()
                         } label: { Label("Pläne exportieren (Text)", systemImage: "square.and.arrow.up") }
@@ -152,6 +164,20 @@ struct PlanBrowser: View {
                 .padding(.horizontal, 12).padding(.bottom, 6)
             }
         }
+    }
+}
+
+/// Apples Einfügen-Knopf: liest die Zwischenablage ohne Rückfrage, weil der Nutzer ihn selbst antippt.
+struct ClipboardPaste: View {
+    let action: (String?) -> Void
+    var body: some View {
+        PasteButton(payloadType: String.self) { items in
+            let text = items.first
+            Task { @MainActor in action(text) }
+        }
+        .labelStyle(.titleAndIcon)
+        .buttonBorderShape(.capsule)
+        .tint(Theme.accent)
     }
 }
 

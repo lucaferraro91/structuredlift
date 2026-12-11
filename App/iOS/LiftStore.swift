@@ -78,13 +78,19 @@ final class LiftStore {
     /// HeavySet-Export einlesen. `replace`: bisherige Daten ersetzen (sonst werden Trainings angehängt,
     /// die es noch nicht gibt – gleiche Startzeit und gleicher Name gelten als dasselbe Training).
     func importCSV(_ url: URL, replace: Bool) async {
-        busy = true
-        defer { busy = false }
         let secured = url.startAccessingSecurityScopedResource()
         defer { if secured { url.stopAccessingSecurityScopedResource() } }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            message = "Import fehlgeschlagen: Die Datei liess sich nicht lesen."; return
+        }
+        await importCSV(text: text, replace: replace)
+    }
+
+    func importCSV(text: String, replace: Bool) async {
+        busy = true
+        defer { busy = false }
         let parsed = await Task.detached(priority: .userInitiated) { () -> Result<(TrainingLog, Int, Int), Error> in
             do {
-                let text = try String(contentsOf: url, encoding: .utf8)
                 let (log, report) = try HeavySetCSV.parse(text)
                 return .success((log, report.rows, report.skipped.count))
             } catch { return .failure(error) }
@@ -171,10 +177,21 @@ final class LiftStore {
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
             message = "Pläne-Import fehlgeschlagen: Die Datei liess sich nicht lesen."; return
         }
+        importPlans(text: text)
+    }
+
+    func importPlans(text: String) {
         let parsed = HeavySetRoutines.parse(text)
         guard !parsed.isEmpty else { message = "Keine Pläne gefunden – Zeilen mit «## Name» fehlen."; return }
         let (added, replaced) = plans.merge(parsed)
         message = "Pläne importiert: \(added) neu" + (replaced > 0 ? ", \(replaced) ersetzt." : ".")
+    }
+
+    /// Was steht in einem eingefügten Text? Pläne erkennt man an Zeilen «## Name», sonst wird es als Trainings-CSV versucht.
+    enum PastedKind { case plans, trainings, empty }
+    static func kind(of text: String?) -> PastedKind {
+        guard let t = text?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { return .empty }
+        return t.split(whereSeparator: \.isNewline).contains { $0.hasPrefix("## ") } ? .plans : .trainings
     }
 
     /// Alle Pläne als Textdatei (gleiches Format, lässt sich wieder importieren).
