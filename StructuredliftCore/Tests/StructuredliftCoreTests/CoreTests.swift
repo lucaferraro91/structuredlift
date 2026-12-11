@@ -144,3 +144,31 @@ func realExportImports() throws {
     let h = Metrics.history(of: ex.id, in: TrainingLog(exercises: [ex], workouts: [w]))
     #expect(h.first?.maxWeightKg == 150)
 }
+
+@Test func activeWorkoutRepeatAndFinish() throws {
+    let ex = Exercise(name: "Squat"), ex2 = Exercise(name: "Row")
+    let d = Date(timeIntervalSince1970: 1_700_000_000)
+    let old = Workout(name: "531 Squat", start: d, end: d, sets: [
+        LoggedSet(exerciseID: ex.id, date: d, reps: 5, weightKg: 100),
+        LoggedSet(exerciseID: ex.id, date: d, reps: 3, weightKg: 110)])
+    let log = TrainingLog(exercises: [ex, ex2], workouts: [old])
+    #expect(log.recentTemplates().map(\.name) == ["531 Squat"])
+
+    let start = d.addingTimeInterval(86_400)
+    var a = ActiveWorkout.repeating(old, start: start)
+    #expect(a.entries.count == 1 && a.setCount == 2 && a.doneCount == 0)
+    #expect(a.finished(end: start) == nil)  // nichts erledigt → nichts speichern
+
+    a.entries[0].sets[0].doneAt = start.addingTimeInterval(60)
+    a.addSet(to: a.entries[0].id)
+    #expect(a.entries[0].sets.last?.weightKg == 110 && a.entries[0].sets.last?.isDone == false)
+    a.add(ex2.id, from: log)
+    #expect(a.entries[1].sets.count == 1)  // neue Übung ohne Verlauf: ein leerer Satz
+    #expect(a.nextOpen?.index == 1)
+
+    let w = try #require(a.finished(end: start.addingTimeInterval(600)))
+    #expect(w.name == "531 Squat" && w.sets.count == 1 && w.sets[0].reps == 5)
+    #expect(w.end == start.addingTimeInterval(600))
+    let data = try JSONEncoder().encode(a)
+    #expect(try JSONDecoder().decode(ActiveWorkout.self, from: data) == a)
+}

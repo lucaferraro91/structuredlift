@@ -1,5 +1,5 @@
 // Alle Trainingsdaten der App: lokal als JSON in «Application Support» (Teil des iPhone-Backups), keine Konten,
-// kein Server. Import/Export im HeavySet-CSV-Format über StructuredliftCore.
+// kein Server. Import/Export als Trainings-CSV (Spalten wie HeavySet – so lassen sich alte Exporte weiter einlesen).
 import Foundation
 import Observation
 import StructuredliftCore
@@ -19,14 +19,26 @@ final class LiftStore {
     var unit: WeightUnit {
         didSet { UserDefaults.standard.set(unit.rawValue, forKey: "unit") }
     }
+    /// Standard-Pause nach einem erledigten Satz (Sekunden).
+    var restSeconds: Int {
+        didSet { UserDefaults.standard.set(restSeconds, forKey: "restSeconds") }
+    }
+    /// Laufendes Training im Logger; jede Änderung wird sofort gespeichert.
+    var active: ActiveWorkout? {
+        didSet { if active != oldValue { saveActive() } }
+    }
+    let rest = RestTimer()
 
     private let file: URL
+    private var activeFile: URL { file.deletingLastPathComponent().appendingPathComponent("active.json") }
 
     init(file: URL? = nil) {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Structuredlift", isDirectory: true)
         self.file = file ?? dir.appendingPathComponent("log.json")
         unit = WeightUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "") ?? .kg
+        let r = UserDefaults.standard.integer(forKey: "restSeconds")
+        restSeconds = r > 0 ? r : 120
     }
 
     func exercise(_ id: UUID) -> Exercise? { exerciseByID[id] }
@@ -40,6 +52,7 @@ final class LiftStore {
             return try? JSONDecoder().decode(TrainingLog.self, from: data)
         }.value
         if let result { apply(result) }
+        if let data = try? Data(contentsOf: activeFile) { active = try? JSONDecoder().decode(ActiveWorkout.self, from: data) }
         loaded = true
         #if DEBUG
         // Test im Simulator: xcrun simctl launch … -importCSV /Pfad/zum/heavyset-export.csv (nur wenn noch leer)
@@ -77,9 +90,78 @@ final class LiftStore {
         }
     }
 
-    /// Alle Trainings als HeavySet-CSV in eine temporäre Datei (zum Teilen/Sichern).
+    // MARK: Logger
+
+    func start(_ w: ActiveWorkout) {
+        active = w
+        rest.stop()
+    }
+
+    /// Satz abhaken bzw. wieder öffnen; beim Abhaken startet die Pause.
+    func toggle(entry: UUID, set: UUID) {
+        guard var a = active, let e = a.entries.firstIndex(where: { $0.id == entry }),
+              let s = a.entries[e].sets.firstIndex(where: { $0.id == set }) else { return }
+        let done = a.entries[e].sets[s].isDone
+        a.entries[e].sets[s].doneAt = done ? nil : .now
+        active = a
+        if !done { rest.start(restSeconds, next: nextText) }
+    }
+
+    /// Nächster offener Satz als Text («Squat: 90 kg × 5»), immer mit den aktuellen Werten.
+    var nextText: String? {
+        guard let next = active?.nextOpen else { return nil }
+        let ex = exercise(next.entry.exerciseID)
+        let set = next.entry.sets[next.index]
+        let what = set.reps > 0 || set.durationS > 0 ? ": " + Fmt.set(set.logged(next.entry.exerciseID), ex, unit) : ""
+        return (ex?.name ?? "Übung") + what
+    }
+
+    /// Training speichern (nur erledigte Sätze). Gibt das gespeicherte Training zurück.
+    func finishActive() async -> Workout? {
+        guard let a = active else { return nil }
+        rest.stop()
+        active = nil
+        guard let w = a.finished(end: .now) else { return nil }
+        var l = log
+        l.workouts.append(w)
+        apply(l)
+        await save()
+        return w
+    }
+
+    func discardActive() {
+        rest.stop()
+        active = nil
+    }
+
+    /// Neue Übung anlegen (oder bestehende gleichen Namens zurückgeben).
+    func addExercise(named name: String) -> Exercise {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        if let have = log.exercise(named: n) { return have }
+        let ex = Exercise(name: n)
+        var l = log
+        l.exercises.append(ex)
+        apply(l)
+        Task { await save() }
+        return ex
+    }
+
+    private func saveActive() {
+        let url = activeFile
+        if let active, let data = try? JSONEncoder().encode(active) {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+        } else {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
+    // MARK: Export
+
+    /// Alle Trainings als CSV in eine temporäre Datei (zum Teilen/Sichern; lässt sich wieder importieren).
     func exportCSV() throws -> URL {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("structuredlift-export.csv")
+        let day = Date.now.formatted(.iso8601.year().month().day())
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("structuredlift-trainings-\(day).csv")
         try HeavySetCSV.export(log).write(to: url, atomically: true, encoding: .utf8)
         return url
     }
@@ -128,7 +210,7 @@ final class LiftStore {
     private static func describe(_ e: Error) -> String {
         switch e {
         case HeavySetCSV.ImportError.empty: "Die Datei ist leer."
-        case HeavySetCSV.ImportError.missingColumn(let c): "Spalte «\(c)» fehlt – ist das ein HeavySet-Export?"
+        case HeavySetCSV.ImportError.missingColumn(let c): "Spalte «\(c)» fehlt – ist das eine Trainings-CSV?"
         default: "Die Datei liess sich nicht lesen."
         }
     }
@@ -146,6 +228,11 @@ enum Fmt {
         let m = Int((s / 60).rounded())
         return m >= 60 ? "\(m / 60):\(String(format: "%02d", m % 60)) h" : "\(m) min"
     }
+    /// Laufzeit «0:34:12» bzw. Pause «1:05»
+    static func clock(_ s: TimeInterval, hours: Bool = false) -> String {
+        let t = max(0, Int(s.rounded(.up)))
+        return hours ? String(format: "%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
+    }
     static func date(_ d: Date) -> String { d.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated).year().locale(ch)) }
     static func shortDate(_ d: Date) -> String { d.formatted(.dateTime.day().month(.abbreviated).year(.twoDigits).locale(ch)) }
     static func month(_ d: Date) -> String { d.formatted(.dateTime.month(.wide).year().locale(ch)) }
@@ -157,5 +244,11 @@ enum Fmt {
         }
         if s.reps == 0 && s.weightKg > 0 { return "\(weight(s.weightKg, unit)) – nicht geschafft" }
         return s.weightKg > 0 ? "\(weight(s.weightKg, unit)) × \(s.reps)" : "× \(s.reps)"
+    }
+}
+
+extension ActiveWorkout.SetEntry {
+    func logged(_ exerciseID: UUID) -> LoggedSet {
+        LoggedSet(exerciseID: exerciseID, date: doneAt ?? .now, reps: reps, weightKg: weightKg, durationS: durationS, note: note)
     }
 }

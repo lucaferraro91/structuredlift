@@ -1,4 +1,4 @@
-// Einstellungen: Einheit, HeavySet-Import und -Export, Über die App.
+// Einstellungen: Einheit, Pause, Import und Export der Trainings (CSV), Über die App.
 import SwiftUI
 import UniformTypeIdentifiers
 import StructuredliftCore
@@ -21,11 +21,18 @@ struct SettingsView: View {
                     .pickerStyle(.segmented)
                 }
                 Section {
+                    Picker("Pause nach einem Satz", selection: $store.restSeconds) {
+                        ForEach([60, 90, 120, 150, 180, 240, 300], id: \.self) { Text(Fmt.clock(TimeInterval($0)) + " min").tag($0) }
+                    }
+                } header: { Hdr("Training") } footer: {
+                    Text("Startet nach jedem abgehakten Satz. Im Training lässt sie sich um 15 s verlängern oder verkürzen.")
+                }
+                Section {
                     LabeledContent("Trainings", value: Fmt.int(store.log.workouts.count))
                     LabeledContent("Übungen", value: Fmt.int(store.log.exercises.count))
                     if let first = store.workouts.last { LabeledContent("Seit", value: Fmt.date(first.start)) }
                     Button { picking = true } label: {
-                        HStack { Label("HeavySet-Export importieren (.csv)", systemImage: "square.and.arrow.down"); if store.busy { Spacer(); ProgressView() } }
+                        HStack { Label("Trainings importieren (CSV)", systemImage: "square.and.arrow.down"); if store.busy { Spacer(); ProgressView() } }
                     }
                     .disabled(store.busy)
                     if let exportURL {
@@ -33,7 +40,7 @@ struct SettingsView: View {
                     } else {
                         Button {
                             do { exportURL = try store.exportCSV() } catch { store.message = "Export fehlgeschlagen." }
-                        } label: { Label("Alle Trainings als CSV exportieren", systemImage: "doc.text") }
+                        } label: { Label("Trainings exportieren (CSV)", systemImage: "doc.text") }
                         .disabled(store.log.workouts.isEmpty)
                     }
                     if let m = store.message {
@@ -41,7 +48,7 @@ struct SettingsView: View {
                             .font(Theme.text(.subheadline))
                     }
                 } header: { Hdr("Daten") } footer: {
-                    Text("HeavySet: Settings → Manage Data → Export. Die Datei bleibt auf diesem iPhone – keine Konten, kein Server. Der Export hat dasselbe Format und lässt sich wieder importieren.")
+                    Text("Import: CSV mit Datum, Training, Übung, Wiederholungen und Gewicht – z. B. der Export einer anderen Trainings-App. Der Export hat dasselbe Format und lässt sich wieder einlesen (Sicherung, Umzug aufs neue iPhone). Alles bleibt auf diesem iPhone – keine Konten, kein Server.")
                 }
                 WebSection("App") {
                     NavigationLink { AboutView() } label: { Label("Über die App", systemImage: "info.circle") }

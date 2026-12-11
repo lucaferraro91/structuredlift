@@ -20,25 +20,68 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Training (Start; Logger kommt als nächster Schritt)
+// MARK: - Training: Start (Vorlagen) oder laufendes Training
 
 struct TrainingHome: View {
     let store: LiftStore
+    @State private var saved: Workout?
 
     var body: some View {
         NavigationStack {
-            WebList {
-                Section {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("BEREIT FÜRS NÄCHSTE TRAINING?").font(Theme.heading(.caption, bold: false)).tracking(1.4).foregroundStyle(Theme.muted)
-                        Text("Der Logger mit Pausen-Timer kommt als Nächstes.").font(Theme.heading(.title3))
-                        Text("Bis dahin findest du hier dein letztes Training und deine Woche.").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
-                    }
-                    .padding(.vertical, 4)
+            Group {
+                if store.active != nil {
+                    ActiveWorkoutView(store: store, saved: $saved)
+                } else {
+                    StartView(store: store)
                 }
-                if !store.loaded {
-                    Section { ProgressView().frame(maxWidth: .infinity) }
-                } else if let last = store.workouts.first {
+            }
+        }
+        .sheet(item: $saved) { w in
+            NavigationStack {
+                WorkoutDetail(store: store, workout: w)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { saved = nil } } }
+            }
+            .tint(Theme.accent)
+        }
+    }
+}
+
+struct StartView: View {
+    let store: LiftStore
+
+    var body: some View {
+        WebList {
+            if !store.loaded {
+                Section { ProgressView().frame(maxWidth: .infinity) }
+            } else {
+                Section {
+                    Button { store.start(ActiveWorkout(name: "Training", start: .now)) } label: {
+                        Label("Leeres Training starten", systemImage: "plus.circle.fill").font(Theme.heading(.headline))
+                    }
+                } header: { Hdr("Training starten") }
+                let templates = store.log.recentTemplates()
+                if !templates.isEmpty {
+                    Section {
+                        ForEach(templates) { w in
+                            Button { store.start(ActiveWorkout.repeating(w, start: .now)) } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 3) {
+                                        Text(w.name).font(Theme.heading(.headline)).foregroundStyle(Theme.text)
+                                        Text(w.exerciseOrder.compactMap { store.exercise($0)?.name }.joined(separator: " · "))
+                                            .font(Theme.text(.subheadline)).foregroundStyle(Theme.muted).lineLimit(2)
+                                        Text("zuletzt \(Fmt.date(w.start))").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "play.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
+                                }
+                            }
+                            .accessibilityHint("Startet ein Training mit den Übungen und Gewichten vom letzten Mal")
+                        }
+                    } header: { Hdr("Wiederholen") } footer: {
+                        Text("Übungen, Gewichte und Wiederholungen vom letzten Mal sind vorausgefüllt – du passt nur an, was anders ist.")
+                    }
+                }
+                if let last = store.workouts.first {
                     WebSection("Letztes Training") {
                         NavigationLink { WorkoutDetail(store: store, workout: last) } label: { WorkoutRow(store: store, workout: last) }
                     }
@@ -47,8 +90,8 @@ struct TrainingHome: View {
                     EmptyLogHint()
                 }
             }
-            .navigationTitle("Structuredlift")
         }
+        .navigationTitle("Structuredlift")
     }
 }
 
@@ -82,7 +125,7 @@ struct Fact: View {
 struct EmptyLogHint: View {
     var body: some View {
         Section {
-            Label("Noch keine Trainings. Importiere deinen HeavySet-Export unter «Einstellungen» – deine Daten bleiben auf diesem iPhone.",
+            Label("Noch keine Trainings. Starte oben dein erstes oder importiere bisherige Trainings unter «Einstellungen» – deine Daten bleiben auf diesem iPhone.",
                   systemImage: "square.and.arrow.down")
                 .foregroundStyle(Theme.muted)
         }
