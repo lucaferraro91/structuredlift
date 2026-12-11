@@ -9,3 +9,6 @@ build/
 .swiftpm/
 Package.resolved
 *.csv
+
+# Xcode-Projekt wird aus project.yml erzeugt (xcodegen)
+*.xcodeproj/

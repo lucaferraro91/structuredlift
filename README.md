@@ -13,3 +13,13 @@ Echten HeavySet-Export mittesten (Daten bleiben ausserhalb des Repos):
 
     set STRUCTUREDLIFT_REAL_CSV=C:\...\heavyset-export.csv
     tools\swift.cmd test
+
+## Auf dem Mac (Xcode)
+Das Xcode-Projekt wird aus `project.yml` erzeugt und ist nicht in git:
+
+    brew install xcodegen
+    xcodegen
+    open Structuredlift.xcodeproj
+
+Ziele: `Structuredlift` (iPhone, HealthKit) mit eingebetteter Watch-App `StructuredliftWatch` (HealthKit, Workout im Hintergrund).
+Änderungen an Zielen, Info.plist oder Berechtigungen in `project.yml` machen, nicht in Xcode. Paket-Tests: `cd StructuredliftCore && swift test`.
