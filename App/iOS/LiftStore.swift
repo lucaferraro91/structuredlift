@@ -28,9 +28,18 @@ final class LiftStore {
         didSet { if active != oldValue { saveActive() } }
     }
     let rest = RestTimer()
+    /// Navigation im Tab «Training» (Ordner → Plan → Training → Übung).
+    var trainingPath: [TrainingRoute] = []
+    /// Eben gespeichertes Training (Zusammenfassung anzeigen).
+    var lastSaved: Workout?
+    /// Pläne in Ordnern.
+    var plans = PlanLibrary() {
+        didSet { if plans != oldValue { savePlans() } }
+    }
 
     private let file: URL
     private var activeFile: URL { file.deletingLastPathComponent().appendingPathComponent("active.json") }
+    private var plansFile: URL { file.deletingLastPathComponent().appendingPathComponent("plans.json") }
 
     init(file: URL? = nil) {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -53,11 +62,15 @@ final class LiftStore {
         }.value
         if let result { apply(result) }
         if let data = try? Data(contentsOf: activeFile) { active = try? JSONDecoder().decode(ActiveWorkout.self, from: data) }
+        if let data = try? Data(contentsOf: plansFile), let p = try? JSONDecoder().decode(PlanLibrary.self, from: data) { plans = p }
         loaded = true
         #if DEBUG
         // Test im Simulator: xcrun simctl launch … -importCSV /Pfad/zum/heavyset-export.csv (nur wenn noch leer)
         if log.workouts.isEmpty, let p = UserDefaults.standard.string(forKey: "importCSV") {
             await importCSV(URL(fileURLWithPath: p), replace: true)
+        }
+        if plans.routines.isEmpty, let p = UserDefaults.standard.string(forKey: "importPlans") {
+            importPlans(URL(fileURLWithPath: p))
         }
         #endif
     }
@@ -97,14 +110,81 @@ final class LiftStore {
         rest.stop()
     }
 
-    /// Satz abhaken bzw. wieder öffnen; beim Abhaken startet die Pause.
-    func toggle(entry: UUID, set: UUID) {
-        guard var a = active, let e = a.entries.firstIndex(where: { $0.id == entry }),
-              let s = a.entries[e].sets.firstIndex(where: { $0.id == set }) else { return }
-        let done = a.entries[e].sets[s].isDone
-        a.entries[e].sets[s].doneAt = done ? nil : .now
+    /// Training aus einem Plan starten; fehlende Übungen werden angelegt.
+    func start(plan: Routine) {
+        let ids = plan.items.map { addExercise(named: $0.exerciseName).id }
+        start(ActiveWorkout.from(plan, exerciseIDs: ids, log: log, start: .now, unit: unit))
+    }
+
+    /// Satz loggen (nächster offener oder zusätzlicher Satz); danach startet die Pause.
+    func logSet(entry: UUID, reps: Int, weightKg: Double, durationS: Int = 0) {
+        guard var a = active else { return }
+        a.log(entryID: entry, reps: reps, weightKg: weightKg, durationS: durationS, at: .now)
         active = a
-        if !done { rest.start(restSeconds, next: nextText) }
+        rest.start(restSeconds, next: nextText)
+    }
+
+    func undoSet(entry: UUID, set: UUID) {
+        active?.undo(entryID: entry, setID: set)
+    }
+
+    /// Übung ändern (z. B. Training Max, zeitbasiert).
+    func update(_ ex: Exercise) {
+        var l = log
+        guard let i = l.exercises.firstIndex(where: { $0.id == ex.id }) else { return }
+        let tmChanged = l.exercises[i].trainingMaxKg != ex.trainingMaxKg
+        l.exercises[i] = ex
+        apply(l)
+        Task { await save() }
+        if tmChanged { retarget(ex) }
+    }
+
+    /// Neues Training Max: Zielgewicht aller offenen %-Sätze dieser Übung im laufenden Training neu rechnen.
+    private func retarget(_ ex: Exercise) {
+        guard var a = active, let tm = ex.trainingMaxKg else { return }
+        for i in a.entries.indices where a.entries[i].exerciseID == ex.id {
+            guard let pct = a.entries[i].item?.intensity else { continue }
+            let kg = Rounding.roundKg(tm * pct, unit: unit)
+            for j in a.entries[i].sets.indices where a.entries[i].sets[j].isPlanned && !a.entries[i].sets[j].isDone {
+                a.entries[i].sets[j].targetWeightKg = kg
+                a.entries[i].sets[j].weightKg = kg
+            }
+        }
+        active = a
+    }
+
+    /// Zuletzt trainiert: letztes Training mit dem Namen dieses Plans.
+    func lastDone(_ plan: Routine) -> Date? {
+        workouts.first { $0.name.caseInsensitiveCompare(plan.name) == .orderedSame }?.start
+    }
+
+    // MARK: Pläne
+
+    /// Pläne aus einer Textdatei einlesen (Format: «## Name», «/Ordner/Pfad», «A1. Übung, 1 set, 5+ reps, 85.0% intensity»).
+    func importPlans(_ url: URL) {
+        let secured = url.startAccessingSecurityScopedResource()
+        defer { if secured { url.stopAccessingSecurityScopedResource() } }
+        guard let text = try? String(contentsOf: url, encoding: .utf8) else {
+            message = "Pläne-Import fehlgeschlagen: Die Datei liess sich nicht lesen."; return
+        }
+        let parsed = HeavySetRoutines.parse(text)
+        guard !parsed.isEmpty else { message = "Keine Pläne gefunden – Zeilen mit «## Name» fehlen."; return }
+        let (added, replaced) = plans.merge(parsed)
+        message = "Pläne importiert: \(added) neu" + (replaced > 0 ? ", \(replaced) ersetzt." : ".")
+    }
+
+    /// Alle Pläne als Textdatei (gleiches Format, lässt sich wieder importieren).
+    func exportPlans() throws -> URL {
+        let day = Date.now.formatted(.iso8601.year().month().day())
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("structuredlift-plaene-\(day).txt")
+        try HeavySetRoutines.export(plans.routines).write(to: url, atomically: true, encoding: .utf8)
+        return url
+    }
+
+    private func savePlans() {
+        guard let data = try? JSONEncoder().encode(plans) else { return }
+        try? FileManager.default.createDirectory(at: plansFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: plansFile, options: .atomic)
     }
 
     /// Nächster offener Satz als Text («Squat: 90 kg × 5»), immer mit den aktuellen Werten.
@@ -113,7 +193,8 @@ final class LiftStore {
         let ex = exercise(next.entry.exerciseID)
         let set = next.entry.sets[next.index]
         let what = set.reps > 0 || set.durationS > 0 ? ": " + Fmt.set(set.logged(next.entry.exerciseID), ex, unit) : ""
-        return (ex?.name ?? "Übung") + what
+        let label = next.entry.item.map { $0.label + ". " } ?? ""
+        return label + (ex?.name ?? "Übung") + what
     }
 
     /// Training speichern (nur erledigte Sätze). Gibt das gespeicherte Training zurück.
@@ -251,4 +332,11 @@ extension ActiveWorkout.SetEntry {
     func logged(_ exerciseID: UUID) -> LoggedSet {
         LoggedSet(exerciseID: exerciseID, date: doneAt ?? .now, reps: reps, weightKg: weightKg, durationS: durationS, note: note)
     }
+}
+
+enum TrainingRoute: Hashable {
+    case folder([String])
+    case plan(UUID)
+    case workout
+    case exercise(UUID)
 }

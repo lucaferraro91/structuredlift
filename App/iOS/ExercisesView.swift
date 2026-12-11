@@ -54,66 +54,101 @@ struct ExercisesView: View {
 struct ExerciseDetail: View {
     let store: LiftStore
     let exercise: Exercise
-
-    enum Metric: String, CaseIterable, Identifiable { case max = "Max-Gewicht", oneRM = "1RM geschätzt", volume = "Volumen"; var id: Self { self } }
-    enum Span: String, CaseIterable, Identifiable { case year = "1 Jahr", three = "3 Jahre", all = "Alles"; var id: Self { self } }
-    @State private var metric = Metric.max
-    @State private var span = Span.all
     @State private var showAll = false
 
     var body: some View {
-        let sessions = Metrics.history(of: exercise.id, in: store.log)
-        let maxes = Metrics.repMaxes(of: exercise.id, in: store.log)
+        let ex = store.exercise(exercise.id) ?? exercise
+        let sessions = Metrics.history(of: ex.id, in: store.log)
         WebList {
+            ExerciseSettingsSection(store: store, exercise: ex)
             if sessions.isEmpty {
                 Section { Text("Noch keine Sätze für diese Übung.").foregroundStyle(Theme.muted) }
             } else {
-                WebSection("Fortschritt") {
-                    Picker("Wert", selection: $metric) { ForEach(Metric.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented)
-                    ProgressChart(points: points(sessions), unit: store.unit, label: metric.rawValue)
-                    if span != .year {
-                        Text(metric == .volume ? "Je Monat: Durchschnitt pro Training." : "Je Monat: bester Wert.")
-                            .font(Theme.text(.caption)).foregroundStyle(Theme.muted)
-                    }
-                    Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented)
-                }
-                if !maxes.isEmpty {
-                    WebSection("Bestleistungen") {
-                        ForEach(maxes, id: \.reps) { m in
-                            LabeledContent {
-                                VStack(alignment: .trailing, spacing: 0) {
-                                    Text(Fmt.weight(m.weightKg, store.unit)).font(Theme.heading(.title3)).foregroundStyle(Theme.text)
-                                    Text(Fmt.shortDate(m.date)).font(Theme.text(.caption)).foregroundStyle(Theme.muted)
-                                }
-                            } label: {
-                                Label("\(m.reps) Rep Max", systemImage: "trophy").font(Theme.text(.body, .medium))
-                            }
-                        }
-                    }
-                }
+                WebSection("Fortschritt") { ExerciseProgress(store: store, exercise: ex) }
+                RecordsSection(store: store, exercise: ex)
                 WebSection("Verlauf") {
-                    ForEach(Array((showAll ? sessions : Array(sessions.prefix(15))).enumerated()), id: \.offset) { _, s in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(Fmt.date(s.date)).font(Theme.heading(.subheadline))
-                                Spacer()
-                                Text("max. \(Fmt.weight(s.maxWeightKg, store.unit))").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
-                            }
-                            Text(s.sets.map { Fmt.set($0, exercise, store.unit) }.joined(separator: " · "))
-                                .font(Theme.text(.subheadline)).monospacedDigit()
-                        }
-                        .padding(.vertical, 2)
-                    }
+                    SessionRows(store: store, exercise: ex, sessions: showAll ? sessions : Array(sessions.prefix(15)))
                     if sessions.count > 15 && !showAll {
                         Button("Alle \(sessions.count) Trainings zeigen") { showAll = true }
                     }
                 }
             }
         }
-        .navigationTitle(exercise.name)
+        .navigationTitle(ex.name)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Training Max und Art der Übung (zeitbasiert, einseitig).
+struct ExerciseSettingsSection: View {
+    let store: LiftStore
+    let exercise: Exercise
+    @State private var editingTM = false
+    @State private var tmText = ""
+
+    var body: some View {
+        let orm = Metrics.history(of: exercise.id, in: store.log).prefix(10).compactMap(\.best1RMKg).max()
+        Section {
+            Button { tmText = exercise.trainingMaxKg.map { Fmt.num(store.unit.fromKg($0)) } ?? ""; editingTM = true } label: {
+                LabeledContent("Training Max") {
+                    Text(exercise.trainingMaxKg.map { Fmt.weight($0, store.unit) } ?? "nicht gesetzt")
+                        .foregroundStyle(exercise.trainingMaxKg == nil ? Theme.muted : Theme.text)
+                }
+            }
+            .foregroundStyle(Theme.text)
+            if exercise.trainingMaxKg == nil, let orm {
+                Button {
+                    var e = exercise
+                    e.trainingMaxKg = Rounding.roundKg(Wendler531.trainingMax(fromOneRepMax: orm), unit: store.unit)
+                    store.update(e)
+                } label: {
+                    Label("90 % vom geschätzten 1RM übernehmen (\(Fmt.weight(Rounding.roundKg(orm * 0.9, unit: store.unit), store.unit)))",
+                          systemImage: "wand.and.stars")
+                }
+            }
+            Toggle("Zeitbasiert (Sekunden statt Wdh.)", isOn: Binding(get: { exercise.isTimed }, set: { var e = exercise; e.isTimed = $0; store.update(e) }))
+            Toggle("Einseitig (Volumen doppelt)", isOn: Binding(get: { exercise.isUnilateral }, set: { var e = exercise; e.isUnilateral = $0; store.update(e) }))
+        } header: { Hdr("Einstellungen") } footer: {
+            Text("Das Training Max braucht es für Pläne mit % (z. B. 5/3/1): Gewicht = Training Max × Intensität, gerundet.")
+        }
+        .alert("Training Max (\(store.unit.rawValue))", isPresented: $editingTM) {
+            TextField("z. B. 140", text: $tmText).keyboardType(.decimalPad)
+            Button("Sichern") {
+                var e = exercise
+                let v = Double(tmText.replacingOccurrences(of: ",", with: "."))
+                e.trainingMaxKg = (v ?? 0) > 0 ? store.unit.toKg(v!) : nil
+                store.update(e)
+            }
+            Button("Entfernen", role: .destructive) { var e = exercise; e.trainingMaxKg = nil; store.update(e) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: {
+            if let orm { Text("Geschätztes 1RM aus den letzten Trainings: \(Fmt.weight(orm, store.unit)). Üblich: 90 % davon.") }
+        }
+    }
+}
+
+/// Diagramm mit Wahl des Werts (Max-Gewicht, 1RM, Volumen, Wdh.) und des Zeitraums.
+struct ExerciseProgress: View {
+    let store: LiftStore
+    let exercise: Exercise
+    enum Metric: String, CaseIterable, Identifiable { case max = "Max", oneRM = "1RM", volume = "Volumen", reps = "Wdh."; var id: Self { self } }
+    enum Span: String, CaseIterable, Identifiable { case year = "1 Jahr", three = "3 Jahre", all = "Alles"; var id: Self { self } }
+    @State private var metric = Metric.max
+    @State private var span = Span.all
+
+    var body: some View {
+        let sessions = Metrics.history(of: exercise.id, in: store.log)
+        VStack(alignment: .leading, spacing: 10) {
+            Picker("Wert", selection: $metric) { ForEach(Metric.allCases) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.segmented)
+            ProgressChart(points: points(sessions), unit: store.unit, label: metric.rawValue, isWeight: metric != .reps)
+            if span != .year {
+                Text(metric == .volume || metric == .reps ? "Je Monat: Durchschnitt pro Training." : "Je Monat: bester Wert.")
+                    .font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+            }
+            Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
+                .pickerStyle(.segmented)
+        }
     }
 
     private func points(_ sessions: [Metrics.ExerciseSession]) -> [ProgressChart.Point] {
@@ -127,20 +162,70 @@ struct ExerciseDetail: View {
             case .max: s.maxWeightKg
             case .oneRM: s.best1RMKg
             case .volume: s.volumeKg
+            case .reps: Double(s.sets.reduce(0) { $0 + $1.reps })
             }
             guard let v, v > 0 else { return nil }
             return ProgressChart.Point(date: s.date, kg: v)
         }
         guard span != .year else { return raw }
-        // Über mehrere Jahre: bester Wert je Monat (Volumen: Durchschnitt je Training) – sonst macht jedes leichte Training einen Zacken
+        // Über mehrere Jahre: bester Wert je Monat (Volumen/Wdh.: Durchschnitt je Training) – sonst macht jedes leichte Training einen Zacken
         let cal = Calendar.current
         var buckets: [(Date, [Double])] = []
         for p in raw {
             let m = cal.date(from: cal.dateComponents([.year, .month], from: p.date))!
             if buckets.last?.0 == m { buckets[buckets.count - 1].1.append(p.kg) } else { buckets.append((m, [p.kg])) }
         }
-        return buckets.map { m, v in
-            ProgressChart.Point(date: m, kg: metric == .volume ? v.reduce(0, +) / Double(v.count) : v.max()!)
+        let avg = metric == .volume || metric == .reps
+        return buckets.map { m, v in ProgressChart.Point(date: m, kg: avg ? v.reduce(0, +) / Double(v.count) : v.max()!) }
+    }
+}
+
+/// Bestleistungen je Wiederholungszahl (Rep Max) mit Datum.
+struct RecordsSection: View {
+    let store: LiftStore
+    let exercise: Exercise
+    var body: some View {
+        let maxes = Metrics.repMaxes(of: exercise.id, in: store.log, reps: [1, 2, 3, 4, 5, 6, 8, 10, 12])
+        if !maxes.isEmpty {
+            WebSection("Bestleistungen") { RecordRows(store: store, maxes: maxes) }
+        }
+    }
+}
+
+struct RecordRows: View {
+    let store: LiftStore
+    let maxes: [Metrics.RepMax]
+    var body: some View {
+        ForEach(maxes, id: \.reps) { m in
+            LabeledContent {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(Fmt.weight(m.weightKg, store.unit)).font(Theme.heading(.title3)).foregroundStyle(Theme.text)
+                    Text(Fmt.shortDate(m.date)).font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+                }
+            } label: {
+                Label("\(m.reps) Rep Max", systemImage: "trophy").font(Theme.text(.body, .medium))
+            }
+        }
+    }
+}
+
+/// Frühere Trainings einer Übung: Datum, alle Sätze, Max-Gewicht.
+struct SessionRows: View {
+    let store: LiftStore
+    let exercise: Exercise
+    let sessions: [Metrics.ExerciseSession]
+    var body: some View {
+        ForEach(Array(sessions.enumerated()), id: \.offset) { _, s in
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(Fmt.date(s.date)).font(Theme.heading(.subheadline))
+                    Spacer()
+                    Text("max. \(Fmt.weight(s.maxWeightKg, store.unit))").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+                }
+                Text(s.sets.map { Fmt.set($0, exercise, store.unit) }.joined(separator: " · "))
+                    .font(Theme.text(.subheadline)).monospacedDigit()
+            }
+            .padding(.vertical, 2)
         }
     }
 }
@@ -151,6 +236,8 @@ struct ProgressChart: View {
     let points: [Point]
     let unit: WeightUnit
     let label: String
+    var isWeight = true
+    private func v(_ p: Point) -> Double { isWeight ? unit.fromKg(p.kg) : p.kg }
 
     var body: some View {
         let best = points.max { $0.kg < $1.kg }
@@ -159,21 +246,21 @@ struct ProgressChart: View {
         } else {
             Chart {
                 ForEach(points) { p in
-                    LineMark(x: .value("Datum", p.date), y: .value(label, unit.fromKg(p.kg)))
+                    LineMark(x: .value("Datum", p.date), y: .value(label, v(p)))
                         .foregroundStyle(Theme.accent)
                         .interpolationMethod(.monotone)
                     if points.count <= 120 {
-                        PointMark(x: .value("Datum", p.date), y: .value(label, unit.fromKg(p.kg)))
+                        PointMark(x: .value("Datum", p.date), y: .value(label, v(p)))
                             .foregroundStyle(Theme.accent).symbolSize(16)
                     }
                 }
                 if let best {
-                    PointMark(x: .value("Datum", best.date), y: .value(label, unit.fromKg(best.kg)))
+                    PointMark(x: .value("Datum", best.date), y: .value(label, v(best)))
                         .foregroundStyle(Theme.text).symbolSize(60)
                         .annotation(position: .top, alignment: .center) {
                             HStack(spacing: 3) {
                                 Image(systemName: "trophy.fill")
-                                Text("\(Fmt.num(unit.fromKg(best.kg))) \(unit.rawValue)")
+                                Text(isWeight ? "\(Fmt.num(unit.fromKg(best.kg))) \(unit.rawValue)" : Fmt.num(best.kg, digits: 0))
                             }
                             .font(Theme.text(.caption, .semibold)).foregroundStyle(Theme.text)
                             .padding(.horizontal, 5).padding(.vertical, 1)
@@ -195,7 +282,7 @@ struct ProgressChart: View {
             }
             .frame(height: 200)
             .padding(.top, 18)
-            .accessibilityLabel("\(label): \(points.count) Trainings, höchster Wert \(best.map { Fmt.weight($0.kg, unit) } ?? "–")")
+            .accessibilityLabel("\(label): \(points.count) Trainings, höchster Wert \(best.map { isWeight ? Fmt.weight($0.kg, unit) : Fmt.num($0.kg, digits: 0) } ?? "–")")
         }
     }
 }

@@ -45,7 +45,9 @@ public struct RoutineItem: Codable, Sendable, Equatable {
     }
 }
 
-public struct Routine: Codable, Sendable, Equatable {
+public struct Routine: Codable, Sendable, Equatable, Identifiable {
+    /// Eigene Kennung in Structuredlift (nicht Teil des Textformats).
+    public var id: UUID
     public var name: String
     /// Ordnerpfad, z. B. ["531 First Set Last", "Week 1"].
     public var folder: [String]
@@ -55,8 +57,13 @@ public struct Routine: Codable, Sendable, Equatable {
     /// Kennung aus HeavySet (Base64), falls importiert.
     public var heavySetID: String?
 
-    public init(name: String, folder: [String] = [], color: String? = nil, items: [RoutineItem] = [], heavySetID: String? = nil) {
-        self.name = name; self.folder = folder; self.color = color; self.items = items; self.heavySetID = heavySetID
+    public init(id: UUID = UUID(), name: String, folder: [String] = [], color: String? = nil, items: [RoutineItem] = [], heavySetID: String? = nil) {
+        self.id = id; self.name = name; self.folder = folder; self.color = color; self.items = items; self.heavySetID = heavySetID
+    }
+
+    /// Gleich = gleicher Inhalt (die eigene Kennung zählt nicht, sonst wäre ein Import nie gleich wie das Original).
+    public static func == (a: Routine, b: Routine) -> Bool {
+        a.name == b.name && a.folder == b.folder && a.color == b.color && a.items == b.items && a.heavySetID == b.heavySetID
     }
 }
 

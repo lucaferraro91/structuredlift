@@ -145,30 +145,65 @@ func realExportImports() throws {
     #expect(h.first?.maxWeightKg == 150)
 }
 
-@Test func activeWorkoutRepeatAndFinish() throws {
-    let ex = Exercise(name: "Squat"), ex2 = Exercise(name: "Row")
+@Test func repRecord() {
+    let ex = Exercise(name: "Deadlift")
     let d = Date(timeIntervalSince1970: 1_700_000_000)
-    let old = Workout(name: "531 Squat", start: d, end: d, sets: [
-        LoggedSet(exerciseID: ex.id, date: d, reps: 5, weightKg: 100),
-        LoggedSet(exerciseID: ex.id, date: d, reps: 3, weightKg: 110)])
-    let log = TrainingLog(exercises: [ex, ex2], workouts: [old])
-    #expect(log.recentTemplates().map(\.name) == ["531 Squat"])
+    let log = TrainingLog(exercises: [ex], workouts: [Workout(name: "DL", start: d, end: d, sets: [
+        LoggedSet(exerciseID: ex.id, date: d, reps: 8, weightKg: 132.5),
+        LoggedSet(exerciseID: ex.id, date: d, reps: 5, weightKg: 150)])])
+    let later = d.addingTimeInterval(86_400)
+    #expect(Metrics.isRepRecord(LoggedSet(exerciseID: ex.id, date: later, reps: 8, weightKg: 133), in: log))
+    #expect(!Metrics.isRepRecord(LoggedSet(exerciseID: ex.id, date: later, reps: 5, weightKg: 145), in: log))
+    #expect(Metrics.isRepRecord(LoggedSet(exerciseID: ex.id, date: later, reps: 9, weightKg: 100), in: log))
+}
 
+@Test func activeWorkoutFromPlan() throws {
+    var dl = Exercise(name: "Deadlift"); dl.trainingMaxKg = 160
+    let row = Exercise(name: "Row")
+    let d = Date(timeIntervalSince1970: 1_700_000_000)
+    let old = Workout(name: "x", start: d, end: d, sets: [LoggedSet(exerciseID: row.id, date: d, reps: 10, weightKg: 40)])
+    let log = TrainingLog(exercises: [dl, row], workouts: [old])
+    let plan = HeavySetRoutines.parse(routinesFixture)[0]   // 531 Deadlift, Week 1
+    let ids = plan.items.map { $0.exerciseName == "Deadlift" ? dl.id : row.id }
     let start = d.addingTimeInterval(86_400)
-    var a = ActiveWorkout.repeating(old, start: start)
-    #expect(a.entries.count == 1 && a.setCount == 2 && a.doneCount == 0)
-    #expect(a.finished(end: start) == nil)  // nichts erledigt → nichts speichern
+    var a = ActiveWorkout.from(plan, exerciseIDs: ids, log: log, start: start)
+    #expect(a.routineID == plan.id && a.entries.count == 6)
+    #expect(a.entries[2].item?.label == "A3" && a.entries[2].sets.map(\.targetWeightKg) == [136])
+    #expect(a.entries[3].sets.count == 5 && a.entries[3].sets[0].targetWeightKg == 104)
+    #expect(a.entries[4].sets[0].targetWeightKg == 40 && a.entries[4].sets[0].targetReps == 8)  // ohne % → letztes Mal
+    #expect(a.entries[2].item?.prescription == "1 × 5+ @ 85 %")
+    #expect(a.finished(end: start) == nil)
 
-    a.entries[0].sets[0].doneAt = start.addingTimeInterval(60)
-    a.addSet(to: a.entries[0].id)
-    #expect(a.entries[0].sets.last?.weightKg == 110 && a.entries[0].sets.last?.isDone == false)
-    a.add(ex2.id, from: log)
-    #expect(a.entries[1].sets.count == 1)  // neue Übung ohne Verlauf: ein leerer Satz
-    #expect(a.nextOpen?.index == 1)
+    let a3 = a.entries[2].id
+    a.log(entryID: a3, reps: 8, weightKg: 136, at: start.addingTimeInterval(60))
+    #expect(a.entries[2].isComplete && a.entries[2].sets[0].reps == 8 && a.entries[2].sets[0].targetReps == 5)
+    a.log(entryID: a3, reps: 3, weightKg: 140, at: start.addingTimeInterval(120))   // Zusatzsatz
+    #expect(a.entries[2].sets.count == 2 && !a.entries[2].sets[1].isPlanned)
+    a.undo(entryID: a3, setID: a.entries[2].sets[1].id)
+    #expect(a.entries[2].sets.count == 1)
+    #expect(a.nextEntry(after: a3)?.item?.label == "B")
+    a.entries[0].skipped = true
+    #expect(a.nextOpen?.entry.item?.label == "A2")
 
     let w = try #require(a.finished(end: start.addingTimeInterval(600)))
-    #expect(w.name == "531 Squat" && w.sets.count == 1 && w.sets[0].reps == 5)
-    #expect(w.end == start.addingTimeInterval(600))
-    let data = try JSONEncoder().encode(a)
-    #expect(try JSONDecoder().decode(ActiveWorkout.self, from: data) == a)
+    #expect(w.name == "531 Deadlift" && w.sets.count == 1 && w.sets[0].reps == 8)
+    #expect(try JSONDecoder().decode(ActiveWorkout.self, from: JSONEncoder().encode(a)) == a)
+}
+
+@Test func planLibraryFolders() {
+    var lib = PlanLibrary()
+    let r = HeavySetRoutines.parse(routinesFixture)
+    #expect(lib.merge(r) == (3, 0))
+    #expect(lib.subfolders(of: []) == ["531 First Set Last"])
+    #expect(lib.subfolders(of: ["531 First Set Last"]) == ["Week 1", "Week 3", "Deload"])
+    #expect(lib.routines(in: ["531 First Set Last", "Week 1"]).map(\.name) == ["531 Deadlift"])
+    #expect(lib.merge([r[0]]) == (0, 1))   // gleicher Ordner + Name → ersetzt
+    lib.addFolder(["531 First Set Last", "Week 2"])
+    #expect(lib.itemCount(in: ["531 First Set Last"]) == 4)
+    lib.renameFolder(["531 First Set Last"], to: "531 FSL")
+    #expect(lib.routines(in: ["531 FSL", "Deload"]).count == 1 && lib.allFolders.contains(["531 FSL", "Week 2"]))
+    lib.deleteFolder(["531 FSL", "Week 1"])
+    #expect(lib.routines.count == 2)
+    #expect(RoutineItem(group: "D", exerciseName: "x", sets: 3, repsMin: 8, repsMax: 12).prescription == "3 × 8–12")
+    #expect(RoutineItem(group: "A", exerciseName: "x", sets: 2, repsMin: 6, repsMax: 6, intensity: 0.725).prescription == "2 × 6 @ 72.5 %")
 }

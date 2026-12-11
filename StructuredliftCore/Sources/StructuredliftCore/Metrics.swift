@@ -94,6 +94,16 @@ public enum Metrics {
     }
 
     /// Ist dieser Satz eine neue Bestleistung (höheres geschätztes 1RM als alles davor)?
+    /// Wiederholungsrekord: schwerer als je zuvor bei mindestens so vielen Wiederholungen (z. B. neuer 8 Rep Max).
+    public static func isRepRecord(_ set: LoggedSet, in log: TrainingLog) -> Bool {
+        let ex = log.exercise(set.exerciseID)
+        guard set.reps > 0, load(set, ex) > 0 else { return false }
+        let prev = log.workouts.flatMap { $0.sets }
+            .filter { $0.exerciseID == set.exerciseID && $0.date < set.date && $0.reps >= set.reps }
+            .map { load($0, ex) }.max() ?? 0
+        return load(set, ex) > prev + 1e-9
+    }
+
     public static func isPersonalRecord(_ set: LoggedSet, in log: TrainingLog) -> Bool {
         let ex = log.exercise(set.exerciseID)
         guard let mine = estimatedOneRepMax(weightKg: load(set, ex), reps: set.reps) else { return false }

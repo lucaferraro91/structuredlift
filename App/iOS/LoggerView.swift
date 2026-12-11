@@ -1,172 +1,402 @@
-// Logger: laufendes Training mit Sätzen zum Abhaken, Übungen hinzufügen, Pausen-Timer unten.
+// Logger: Trainingsübersicht (Übungen A1, A2, B … mit Vorgabe und Status) und Übungsansicht
+// (Vorgabe → geschafft, grosses «LOGGEN», Pausen-Timer, Verlauf/Rekorde/Diagramm).
 import SwiftUI
 import StructuredliftCore
 
-struct ActiveWorkoutView: View {
+struct WorkoutOverview: View {
     let store: LiftStore
-    @Binding var saved: Workout?
     @State private var picking = false
     @State private var confirmFinish = false
     @State private var confirmDiscard = false
     @State private var renaming = false
     @State private var newName = ""
-    @FocusState private var focus: UUID?
-
-    private var workout: Binding<ActiveWorkout> {
-        Binding(get: { store.active ?? ActiveWorkout(name: "", start: .now) }, set: { store.active = $0 })
-    }
 
     var body: some View {
-        let w = workout.wrappedValue
-        WebList {
-            Section {
-                TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                    HStack(spacing: 0) {
-                        Fact(value: Fmt.clock(ctx.date.timeIntervalSince(w.start), hours: true), label: "Dauer")
-                        Fact(value: "\(w.doneCount) / \(w.setCount)", label: "Sätze erledigt")
-                    }
-                }
-            }
-            ForEach(workout.entries) { $entry in
-                let ex = store.exercise(entry.exerciseID)
+        if let w = store.active {
+            let next = w.nextOpen?.entry.id
+            WebList {
                 Section {
-                    ForEach($entry.sets) { $set in
-                        SetEditRow(index: (entry.sets.firstIndex { $0.id == set.id } ?? 0) + 1, set: $set,
-                                   timed: ex?.isTimed == true, unit: store.unit, focus: $focus) {
-                            focus = nil
-                            store.toggle(entry: entry.id, set: set.id)
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        HStack(spacing: 0) {
+                            Fact(value: Fmt.clock(ctx.date.timeIntervalSince(w.start), hours: true), label: "Dauer")
+                            Fact(value: "\(w.doneCount) / \(w.setCount)", label: "Sätze")
+                            Fact(value: "\(w.entries.filter { $0.isComplete && !$0.skipped }.count) / \(w.entries.filter { !$0.skipped }.count)", label: "Übungen")
                         }
                     }
-                    .onDelete { entry.sets.remove(atOffsets: $0) }
-                    Button { workout.wrappedValue.addSet(to: entry.id) } label: {
-                        Label("Satz hinzufügen", systemImage: "plus").font(Theme.text(.subheadline, .medium))
-                    }
-                } header: {
-                    HStack {
-                        Hdr(ex?.name ?? "Übung")
-                        Spacer()
-                        Menu {
-                            Button(role: .destructive) { workout.wrappedValue.entries.removeAll { $0.id == entry.id } } label: {
-                                Label("Übung entfernen", systemImage: "trash")
+                }
+                Section {
+                    ForEach(w.entries) { e in
+                        NavigationLink(value: TrainingRoute.exercise(e.id)) {
+                            EntryRow(store: store, entry: e, isNext: e.id == next)
+                        }
+                        .swipeActions(edge: .trailing) {
+                            if e.skipped {
+                                Button { setSkipped(e.id, false) } label: { Label("Zurückholen", systemImage: "arrow.uturn.backward") }
+                            } else {
+                                Button { setSkipped(e.id, true) } label: { Label("Überspringen", systemImage: "forward.end") }
                             }
-                        } label: { Image(systemName: "ellipsis.circle").font(.body) }
-                        .accessibilityLabel("Optionen für \(ex?.name ?? "Übung")")
+                            if e.item == nil && e.doneCount == 0 {
+                                Button(role: .destructive) { store.active?.entries.removeAll { $0.id == e.id } } label: { Label("Entfernen", systemImage: "trash") }
+                            }
+                        }
                     }
-                } footer: {
-                    if let last = Metrics.history(of: entry.exerciseID, in: store.log).first {
-                        Text("Letztes Mal (\(Fmt.shortDate(last.date))): " + last.sets.map { Fmt.set($0, ex, store.unit) }.joined(separator: " · "))
+                    if w.entries.isEmpty {
+                        Text("Noch keine Übung – füge unten eine hinzu.").foregroundStyle(Theme.muted)
                     }
+                } header: { Hdr("Übungen") } footer: {
+                    if w.routineID != nil { Text("Nach links wischen: überspringen.") }
+                }
+                Section {
+                    Button { picking = true } label: { Label("Übung hinzufügen (nur heute)", systemImage: "plus.circle") }
                 }
             }
-            Section {
-                Button { picking = true } label: {
-                    Label("Übung hinzufügen", systemImage: "plus.circle.fill").font(Theme.heading(.headline))
+            .navigationTitle(w.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button { newName = w.name; renaming = true } label: { Label("Umbenennen", systemImage: "pencil") }
+                        Button(role: .destructive) { confirmDiscard = true } label: { Label("Training verwerfen", systemImage: "trash") }
+                    } label: { Label("Optionen", systemImage: "ellipsis") }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { confirmFinish = true } label: { Text("Beenden").font(Theme.heading(.subheadline)).padding(.horizontal, 4) }
+                        .buttonStyle(.borderedProminent).tint(Theme.accent).foregroundStyle(Theme.accentText)
                 }
             }
-        }
-        .navigationTitle(w.name)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Menu {
-                    Button { newName = w.name; renaming = true } label: { Label("Umbenennen", systemImage: "pencil") }
-                    Button(role: .destructive) { confirmDiscard = true } label: { Label("Training verwerfen", systemImage: "trash") }
-                } label: { Label("Optionen", systemImage: "ellipsis.circle") }
+            .safeAreaInset(edge: .bottom) {
+                if store.rest.isRunning || store.rest.finished { RestTimerBar(timer: store.rest, next: store.nextText) }
             }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button { focus = nil; confirmFinish = true } label: {
-                    Text("Beenden").font(Theme.heading(.subheadline)).padding(.horizontal, 6)
+            .sheet(isPresented: $picking) {
+                ExercisePicker(store: store) { id in
+                    store.active?.add(id)
+                    if let e = store.active?.entries.last { store.trainingPath.append(.exercise(e.id)) }
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .foregroundStyle(Theme.accentText)
             }
-            ToolbarItemGroup(placement: .keyboard) {
-                Spacer()
-                Button("Fertig") { focus = nil }.font(Theme.heading(.subheadline))
+            .confirmationDialog(w.doneCount == 0 ? "Noch kein Satz geloggt – nichts zu speichern." : "\(w.doneCount) Sätze geloggt. Training speichern?",
+                                isPresented: $confirmFinish, titleVisibility: .visible) {
+                if w.doneCount > 0 {
+                    Button("Training speichern") {
+                        Task {
+                            store.lastSaved = await store.finishActive()
+                            store.trainingPath = []
+                        }
+                    }
+                } else {
+                    Button("Training verwerfen", role: .destructive) { store.discardActive(); store.trainingPath = [] }
+                }
+                Button("Weiter trainieren", role: .cancel) {}
+            } message: {
+                if w.doneCount > 0 && w.doneCount < w.setCount { Text("Offene Sätze werden nicht gespeichert.") }
             }
-        }
-        .safeAreaInset(edge: .bottom) {
-            // Während der Eingabe ausgeblendet, damit er keine Zeilen verdeckt
-            if (store.rest.isRunning || store.rest.finished) && focus == nil {
-                RestTimerBar(timer: store.rest, next: store.active?.doneCount == store.active?.setCount ? nil : store.nextText)
+            .confirmationDialog("Training verwerfen?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Verwerfen", role: .destructive) { store.discardActive(); store.trainingPath = [] }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { Text("Alle geloggten Sätze dieses Trainings gehen verloren.") }
+            .alert("Training umbenennen", isPresented: $renaming) {
+                TextField("Name", text: $newName)
+                Button("Sichern") { if !newName.trimmingCharacters(in: .whitespaces).isEmpty { store.active?.name = newName } }
+                Button("Abbrechen", role: .cancel) {}
             }
+            .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        } else {
+            WebList { Section { Text("Kein laufendes Training.").foregroundStyle(Theme.muted) } }
+                .onAppear { UIApplication.shared.isIdleTimerDisabled = false }
         }
-        .sheet(isPresented: $picking) {
-            ExercisePicker(store: store) { id in workout.wrappedValue.add(id, from: store.log) }
-        }
-        .confirmationDialog(finishTitle(w), isPresented: $confirmFinish, titleVisibility: .visible) {
-            if w.doneCount > 0 {
-                Button("Training speichern") { Task { saved = await store.finishActive() } }
-            } else {
-                Button("Training verwerfen", role: .destructive) { store.discardActive() }
-            }
-            Button("Weiter trainieren", role: .cancel) {}
-        } message: {
-            if w.doneCount > 0 && w.doneCount < w.setCount {
-                Text("Nicht abgehakte Sätze werden nicht gespeichert.")
-            }
-        }
-        .confirmationDialog("Training verwerfen?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-            Button("Verwerfen", role: .destructive) { store.discardActive() }
-            Button("Abbrechen", role: .cancel) {}
-        } message: { Text("Alle Sätze dieses Trainings gehen verloren.") }
-        .alert("Training umbenennen", isPresented: $renaming) {
-            TextField("Name", text: $newName)
-            Button("Sichern") { if !newName.trimmingCharacters(in: .whitespaces).isEmpty { workout.wrappedValue.name = newName } }
-            Button("Abbrechen", role: .cancel) {}
-        }
-        // Bildschirm bleibt an, solange ein Training läuft
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
-    private func finishTitle(_ w: ActiveWorkout) -> String {
-        w.doneCount == 0 ? "Noch kein Satz abgehakt – nichts zu speichern."
-            : "\(w.doneCount) von \(w.setCount) Sätzen erledigt. Training speichern?"
+    private func setSkipped(_ id: UUID, _ on: Bool) {
+        guard let i = store.active?.entries.firstIndex(where: { $0.id == id }) else { return }
+        store.active?.entries[i].skipped = on
     }
 }
 
-/// Ein Satz im Logger: Gewicht und Wiederholungen (bzw. Sekunden) direkt bearbeiten, rechts abhaken.
-/// Erledigt = gefüllter Kreis mit Häkchen (Form, nicht nur Farbe); Werte werden dann gedämpft angezeigt.
-struct SetEditRow: View {
-    let index: Int
-    @Binding var set: ActiveWorkout.SetEntry
-    let timed: Bool
-    let unit: WeightUnit
-    var focus: FocusState<UUID?>.Binding
-    let onToggle: () -> Void
-
-    private var weight: Binding<Double> {
-        Binding(get: { (unit.fromKg(set.weightKg) * 100).rounded() / 100 }, set: { set.weightKg = max(0, unit.toKg($0)) })
-    }
+/// Zeile in der Trainingsübersicht. Status immer als Symbol + Text (nicht nur Farbe).
+struct EntryRow: View {
+    let store: LiftStore
+    let entry: ActiveWorkout.Entry
+    let isNext: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
-            Text("\(index)").font(Theme.heading(.subheadline)).foregroundStyle(Theme.muted).frame(width: 20, alignment: .leading)
-            NumberField(value: weight, decimals: true, focus: focus, id: set.id)
-            Text(unit.rawValue).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
-            Text("×").font(Theme.heading(.title3, bold: false)).foregroundStyle(Theme.muted)
-            if timed {
-                NumberField(value: Binding(get: { Double(set.durationS) }, set: { set.durationS = max(0, Int($0)) }),
-                            decimals: false, focus: focus, id: set.id)
-                Text("s").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
-            } else {
-                NumberField(value: Binding(get: { Double(set.reps) }, set: { set.reps = max(0, Int($0)) }),
-                            decimals: false, focus: focus, id: set.id)
+        let ex = store.exercise(entry.exerciseID)
+        let (icon, status): (String, String) =
+            entry.skipped ? ("forward.end", "übersprungen")
+            : entry.isComplete ? ("checkmark.circle.fill", entry.plannedCount > 0 ? "erledigt" : "\(entry.doneCount) \(entry.doneCount == 1 ? "Satz" : "Sätze")")
+            : entry.doneCount > 0 ? ("circle.lefthalf.filled", "\(entry.doneCount) von \(entry.plannedCount)")
+            : isNext ? ("play.circle.fill", "als Nächstes") : ("circle", "offen")
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.title2)
+                .foregroundStyle(entry.skipped ? Theme.muted : (entry.isComplete || isNext ? Theme.accent : Theme.muted))
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text((entry.item.map { $0.label + ". " } ?? "") + (ex?.name ?? "Übung"))
+                    .font(Theme.heading(.headline))
+                    .strikethrough(entry.skipped)
+                    .foregroundStyle(entry.skipped ? Theme.muted : Theme.text)
+                Text([entry.item.map { prescriptionText($0, entry) }, status].compactMap { $0 }.joined(separator: " · "))
+                    .font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
             }
-            Spacer(minLength: 4)
-            Button(action: onToggle) {
-                Image(systemName: set.isDone ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 30, weight: .regular))
-                    .foregroundStyle(set.isDone ? Theme.accent : Theme.muted)
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(set.isDone ? "Satz \(index) erledigt – wieder öffnen" : "Satz \(index) abhaken")
         }
-        .opacity(set.isDone ? 0.6 : 1)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func prescriptionText(_ item: RoutineItem, _ e: ActiveWorkout.Entry) -> String {
+        var s = item.prescription
+        if let w = e.sets.first(where: \.isPlanned)?.targetWeightKg, w > 0 { s += " · " + Fmt.weight(w, store.unit) }
+        return s
+    }
+}
+
+/// Eine Übung im Training: Vorgabe, Pausen-Timer, Sätze «Vorgabe → geschafft», Eingabe mit «LOGGEN», Verlauf/Rekorde/Diagramm.
+struct ExerciseLogger: View {
+    let store: LiftStore
+    @State var entryID: UUID
+    @State private var weight = 0.0
+    @State private var reps = 0.0
+    @State private var prefilledAt = -1
+    @State private var tab = Insight.history
+    @State private var settingTM = false
+    @FocusState private var focus: UUID?
+
+    enum Insight: String, CaseIterable, Identifiable { case history = "Verlauf", records = "Rekorde", chart = "Diagramm"; var id: Self { self } }
+
+    var body: some View {
+        if let w = store.active, let entry = w.entries.first(where: { $0.id == entryID }), let ex = store.exercise(entry.exerciseID) {
+            let timed = ex.isTimed
+            WebList {
+                Section {
+                    HStack(alignment: .top, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text((entry.item.map { $0.label + ". " } ?? "") + ex.name).font(Theme.heading(.title2))
+                            Text(targetLine(entry, ex)).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                            if entry.item?.intensity != nil && ex.trainingMaxKg == nil {
+                                Button { settingTM = true } label: {
+                                    Label("Training Max fehlt – setzen", systemImage: "exclamationmark.triangle").font(Theme.text(.subheadline, .semibold))
+                                }
+                            }
+                        }
+                        Spacer(minLength: 0)
+                        RestBox(timer: store.rest)
+                    }
+                }
+                Section {
+                    ForEach(Array(entry.sets.enumerated()), id: \.element.id) { i, set in
+                        SetCompareRow(index: i + 1, set: set, amrap: entry.item?.amrap == true, range: entry.item?.repsMax,
+                                      ex: ex, unit: store.unit, record: set.isDone && (Metrics.isPersonalRecord(set.logged(ex.id), in: store.log) || Metrics.isRepRecord(set.logged(ex.id), in: store.log)))
+                            .swipeActions {
+                                if set.isDone {
+                                    Button(role: .destructive) { store.undoSet(entry: entry.id, set: set.id) } label: {
+                                        Label("Zurücknehmen", systemImage: "arrow.uturn.backward")
+                                    }
+                                }
+                            }
+                    }
+                    if entry.sets.isEmpty {
+                        Text("Keine Vorgabe – logge so viele Sätze, wie du machst.").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                    }
+                } header: {
+                    HStack { Text("#").frame(width: 22, alignment: .leading); Text("VORGABE").frame(maxWidth: .infinity, alignment: .leading); Text("GESCHAFFT").frame(maxWidth: .infinity, alignment: .leading) }
+                        .font(Theme.heading(.caption, bold: false)).tracking(1.2).foregroundStyle(Theme.muted)
+                }
+                Section {
+                    HStack(spacing: 8) {
+                        InputBox(title: "Satz") { Text("\((entry.nextOpenIndex ?? entry.sets.count) + 1)").font(Theme.heading(.title2)) }
+                        InputBox(title: store.unit.rawValue) { NumberField(value: $weight, decimals: true, focus: $focus, id: weightID, width: 70) }
+                        InputBox(title: timed ? "Sek." : "Wdh.") { NumberField(value: $reps, decimals: false, focus: $focus, id: repsID, width: 50) }
+                        Button {
+                            focus = nil
+                            store.logSet(entry: entry.id, reps: timed ? 0 : Int(reps), weightKg: max(0, store.unit.toKg(weight)), durationS: timed ? Int(reps) : 0)
+                        } label: {
+                            Text("LOGGEN").font(Theme.heading(.title3)).foregroundStyle(Theme.accentText)
+                                .frame(maxWidth: .infinity, minHeight: 58)
+                                .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    HStack(spacing: 8) {
+                        RestButton("−0:15") { store.rest.adjust(-15) }
+                        RestButton("+0:15") { store.rest.adjust(15) }
+                        RestButton("1:00") { store.rest.start(60, next: store.nextText) }
+                        RestButton("2:00") { store.rest.start(120, next: store.nextText) }
+                    }
+                    .frame(maxWidth: .infinity)
+                    if entry.isComplete, let next = w.nextEntry(after: entry.id) {
+                        Button { entryID = next.id; prefilledAt = -1 } label: {
+                            Label("Weiter: " + (next.item.map { $0.label + ". " } ?? "") + (store.exercise(next.exerciseID)?.name ?? "Übung"),
+                                  systemImage: "arrow.right.circle.fill").font(Theme.heading(.headline))
+                        }
+                    } else if entry.isComplete {
+                        Button { store.trainingPath.removeLast() } label: {
+                            Label("Alle Übungen erledigt – zur Übersicht", systemImage: "checkmark.circle.fill").font(Theme.heading(.headline))
+                        }
+                    }
+                }
+                Section { TodayFacts(store: store, entry: entry, ex: ex) }
+                Section {
+                    Picker("Anzeige", selection: $tab) { ForEach(Insight.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                    switch tab {
+                    case .history:
+                        let sessions = Array(Metrics.history(of: ex.id, in: store.log).prefix(12))
+                        if sessions.isEmpty { Text("Noch keine früheren Trainings.").foregroundStyle(Theme.muted) }
+                        SessionRows(store: store, exercise: ex, sessions: sessions)
+                    case .records:
+                        let maxes = Metrics.repMaxes(of: ex.id, in: store.log, reps: [1, 2, 3, 4, 5, 6, 8, 10, 12])
+                        if maxes.isEmpty { Text("Noch keine Bestleistungen.").foregroundStyle(Theme.muted) }
+                        RecordRows(store: store, maxes: maxes)
+                    case .chart:
+                        ExerciseProgress(store: store, exercise: ex)
+                    }
+                }
+            }
+            .navigationTitle(ex.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil }.font(Theme.heading(.subheadline)) }
+            }
+            .onAppear { prefill(w, entry) }
+            .onChange(of: entry.doneCount) { prefill(store.active ?? w, entry, force: true) }
+            .onChange(of: entryID) { if let a = store.active, let e = a.entries.first(where: { $0.id == entryID }) { prefill(a, e, force: true) } }
+            .sheet(isPresented: $settingTM) { NavigationStack { WebList { ExerciseSettingsSection(store: store, exercise: ex) }
+                .navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { settingTM = false; if let a = store.active, let e = a.entries.first(where: { $0.id == entryID }) { prefill(a, e, force: true) } } } } }
+                .tint(Theme.accent) }
+        } else {
+            WebList { Section { Text("Diese Übung ist nicht mehr im Training.").foregroundStyle(Theme.muted) } }
+        }
+    }
+
+    @State private var weightID = UUID()
+    @State private var repsID = UUID()
+
+    private func prefill(_ w: ActiveWorkout, _ e: ActiveWorkout.Entry, force: Bool = false) {
+        guard force || prefilledAt != e.doneCount else { return }
+        let s = w.suggestion(for: e.id, log: store.log)
+        weight = (store.unit.fromKg(s.weightKg) * 100).rounded() / 100
+        reps = Double(store.exercise(e.exerciseID)?.isTimed == true ? s.durationS : s.reps)
+        prefilledAt = e.doneCount
+    }
+
+    private func targetLine(_ e: ActiveWorkout.Entry, _ ex: Exercise) -> String {
+        guard let item = e.item else { return "Ohne Vorgabe" }
+        var s = item.prescription
+        if let w = e.sets.first(where: \.isPlanned)?.targetWeightKg, w > 0 { s += " = " + Fmt.weight(w, store.unit) }
+        return s
+    }
+}
+
+/// Satz: Nummer, Vorgabe, geschafft (mit Differenz und Pokal bei Bestleistung) oder «offen».
+struct SetCompareRow: View {
+    let index: Int
+    let set: ActiveWorkout.SetEntry
+    let amrap: Bool
+    let range: Int?
+    let ex: Exercise
+    let unit: WeightUnit
+    let record: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("\(index)").font(Theme.heading(.subheadline)).foregroundStyle(Theme.muted).frame(width: 22, alignment: .leading)
+            Text(targetText).font(Theme.text(.body)).foregroundStyle(Theme.muted).monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(spacing: 4) {
+                if set.isDone {
+                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.accent).accessibilityHidden(true)
+                    Text(actualText).font(Theme.heading(.headline)).monospacedDigit()
+                    if let d = diffText { Text(d).font(Theme.text(.caption, .semibold)).foregroundStyle(Theme.accent) }
+                    if record { Image(systemName: "trophy.fill").foregroundStyle(Theme.accent).accessibilityLabel("Bestleistung") }
+                } else {
+                    Text("offen").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func w(_ kg: Double) -> String { Fmt.num(unit.fromKg(kg)) }
+    private var targetText: String {
+        guard set.isPlanned else { return "–" }
+        let r = ex.isTimed ? "\(set.durationS) s"
+            : amrap ? "\(set.targetReps ?? 0)+" : range.map { $0 != set.targetReps ? "\(set.targetReps ?? 0)–\($0)" : "\($0)" } ?? "\(set.targetReps ?? 0)"
+        return (set.targetWeightKg ?? 0) > 0 ? "\(w(set.targetWeightKg!)) × \(r)" : "× \(r)"
+    }
+    private var actualText: String {
+        let r = ex.isTimed ? "\(set.durationS) s" : "\(set.reps)"
+        return set.weightKg > 0 ? "\(w(set.weightKg)) × \(r)" : "× \(r)"
+    }
+    /// «+2» Wdh. über der Vorgabe (bzw. «−1»), Gewicht abweichend: «+5 kg».
+    private var diffText: String? {
+        guard set.isPlanned, !ex.isTimed else { return nil }
+        var parts: [String] = []
+        let dr = set.reps - (set.targetReps ?? set.reps)
+        if dr != 0 { parts.append(dr > 0 ? "+\(dr)" : "−\(-dr)") }
+        let dw = unit.fromKg(set.weightKg) - unit.fromKg(set.targetWeightKg ?? set.weightKg)
+        if abs(dw) > 0.01 { parts.append((dw > 0 ? "+" : "−") + Fmt.num(abs(dw)) + " " + unit.rawValue) }
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    }
+}
+
+/// Kennzahlen dieser Übung heute.
+struct TodayFacts: View {
+    let store: LiftStore
+    let entry: ActiveWorkout.Entry
+    let ex: Exercise
+    var body: some View {
+        let done = entry.sets.filter(\.isDone).map { $0.logged(ex.id) }
+        let vol = done.reduce(0.0) { $0 + Metrics.volume($1, ex) }
+        let orm = done.compactMap { Metrics.estimatedOneRepMax(weightKg: Metrics.load($0, ex), reps: $0.reps) }.max()
+        let maxW = done.filter { $0.reps > 0 || ex.isTimed }.map { Metrics.load($0, ex) }.max()
+        HStack(spacing: 0) {
+            let u = store.unit.rawValue
+            Fact(value: Fmt.num(store.unit.fromKg(vol), digits: 0), label: "Volumen \(u)")
+            Fact(value: orm.map { Fmt.num(store.unit.fromKg($0)) } ?? "–", label: "1RM \(u)")
+            Fact(value: maxW.map { Fmt.num(store.unit.fromKg($0)) } ?? "–", label: "Max \(u)")
+            Fact(value: "\(done.count)", label: "Sätze")
+            Fact(value: "\(done.reduce(0) { $0 + $1.reps })", label: "Wdh.")
+        }
+    }
+}
+
+struct InputBox<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    var body: some View {
+        VStack(spacing: 2) {
+            Text(title).font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+            content
+        }
+    }
+}
+
+/// Pause neben der Vorgabe: Restzeit gross, nach Ablauf «Los» mit Glocke; ohne Pause «–:––».
+struct RestBox: View {
+    let timer: RestTimer
+    var body: some View {
+        VStack(spacing: 0) {
+            Text("PAUSE").font(Theme.heading(.caption2, bold: false)).tracking(1.2).foregroundStyle(Theme.muted)
+            if let end = timer.end {
+                TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
+                    Text(Fmt.clock(end.timeIntervalSince(ctx.date))).font(Theme.heading(.largeTitle)).monospacedDigit()
+                }
+                .task(id: end) {
+                    try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
+                    if !Task.isCancelled { timer.expire(end) }
+                }
+            } else if timer.finished {
+                Label("Los", systemImage: "bell.fill").font(Theme.heading(.title2)).foregroundStyle(Theme.accent)
+            } else {
+                Text("–:––").font(Theme.heading(.largeTitle)).foregroundStyle(Theme.muted)
+            }
+        }
+        .frame(minWidth: 96)
+        .padding(.vertical, 8).padding(.horizontal, 6)
+        .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(timer.finished ? Theme.accent : Theme.line, lineWidth: timer.finished ? 2 : 1))
+        .sensoryFeedback(.success, trigger: timer.finished) { _, new in new }
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -176,6 +406,7 @@ struct NumberField: View {
     let decimals: Bool
     var focus: FocusState<UUID?>.Binding
     let id: UUID
+    var width: CGFloat? = nil
 
     var body: some View {
         TextField("0", value: $value, format: .number.precision(.fractionLength(0...(decimals ? 2 : 0))).grouping(.never))
@@ -183,7 +414,7 @@ struct NumberField: View {
             .multilineTextAlignment(.center)
             .font(Theme.heading(.title3))
             .monospacedDigit()
-            .frame(width: decimals ? 72 : 48)
+            .frame(width: width ?? (decimals ? 72 : 48))
             .padding(.vertical, 6)
             .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 8))
             .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line))

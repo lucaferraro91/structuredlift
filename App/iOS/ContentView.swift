@@ -20,78 +20,30 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Training: Start (Vorlagen) oder laufendes Training
+// MARK: - Training: Pläne in Ordnern → Training → Übung
 
 struct TrainingHome: View {
-    let store: LiftStore
-    @State private var saved: Workout?
+    @Bindable var store: LiftStore
 
     var body: some View {
-        NavigationStack {
-            Group {
-                if store.active != nil {
-                    ActiveWorkoutView(store: store, saved: $saved)
-                } else {
-                    StartView(store: store)
+        NavigationStack(path: $store.trainingPath) {
+            PlanBrowser(store: store, path: [])
+                .navigationDestination(for: TrainingRoute.self) { route in
+                    switch route {
+                    case .folder(let p): PlanBrowser(store: store, path: p)
+                    case .plan(let id): PlanPreview(store: store, planID: id)
+                    case .workout: WorkoutOverview(store: store)
+                    case .exercise(let id): ExerciseLogger(store: store, entryID: id)
+                    }
                 }
-            }
         }
-        .sheet(item: $saved) { w in
+        .sheet(item: $store.lastSaved) { w in
             NavigationStack {
                 WorkoutDetail(store: store, workout: w)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { saved = nil } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { store.lastSaved = nil } } }
             }
             .tint(Theme.accent)
         }
-    }
-}
-
-struct StartView: View {
-    let store: LiftStore
-
-    var body: some View {
-        WebList {
-            if !store.loaded {
-                Section { ProgressView().frame(maxWidth: .infinity) }
-            } else {
-                Section {
-                    Button { store.start(ActiveWorkout(name: "Training", start: .now)) } label: {
-                        Label("Leeres Training starten", systemImage: "plus.circle.fill").font(Theme.heading(.headline))
-                    }
-                } header: { Hdr("Training starten") }
-                let templates = store.log.recentTemplates()
-                if !templates.isEmpty {
-                    Section {
-                        ForEach(templates) { w in
-                            Button { store.start(ActiveWorkout.repeating(w, start: .now)) } label: {
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(w.name).font(Theme.heading(.headline)).foregroundStyle(Theme.text)
-                                        Text(w.exerciseOrder.compactMap { store.exercise($0)?.name }.joined(separator: " · "))
-                                            .font(Theme.text(.subheadline)).foregroundStyle(Theme.muted).lineLimit(2)
-                                        Text("zuletzt \(Fmt.date(w.start))").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "play.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
-                                }
-                            }
-                            .accessibilityHint("Startet ein Training mit den Übungen und Gewichten vom letzten Mal")
-                        }
-                    } header: { Hdr("Wiederholen") } footer: {
-                        Text("Übungen, Gewichte und Wiederholungen vom letzten Mal sind vorausgefüllt – du passt nur an, was anders ist.")
-                    }
-                }
-                if let last = store.workouts.first {
-                    WebSection("Letztes Training") {
-                        NavigationLink { WorkoutDetail(store: store, workout: last) } label: { WorkoutRow(store: store, workout: last) }
-                    }
-                    WebSection("Diese Woche") { WeekSummary(store: store) }
-                } else {
-                    EmptyLogHint()
-                }
-            }
-        }
-        .navigationTitle("Structuredlift")
     }
 }
 
