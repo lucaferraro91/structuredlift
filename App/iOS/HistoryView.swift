@@ -1,0 +1,137 @@
+// Verlauf: alle Trainings nach Monat, mit Detail (Kennzahlen, Übungen, Sätze, Bestleistungen).
+import SwiftUI
+import StructuredliftCore
+
+struct HistoryView: View {
+    let store: LiftStore
+    @State private var search = ""
+
+    private struct MonthGroup: Identifiable { let id: String; let title: String; let workouts: [Workout] }
+
+    private var groups: [MonthGroup] {
+        let cal = Calendar.current
+        let q = search.trimmingCharacters(in: .whitespaces)
+        let list = q.isEmpty ? store.workouts : store.workouts.filter { w in
+            w.name.localizedCaseInsensitiveContains(q)
+                || w.exerciseOrder.contains { store.exercise($0)?.name.localizedCaseInsensitiveContains(q) == true }
+        }
+        var out: [MonthGroup] = []
+        for w in list {
+            let c = cal.dateComponents([.year, .month], from: w.start)
+            let key = "\(c.year!)-\(c.month!)"
+            if out.last?.id == key { out[out.count - 1] = MonthGroup(id: key, title: out[out.count - 1].title, workouts: out[out.count - 1].workouts + [w]) }
+            else { out.append(MonthGroup(id: key, title: Fmt.month(w.start), workouts: [w])) }
+        }
+        return out
+    }
+
+    var body: some View {
+        NavigationStack {
+            WebList {
+                if store.loaded && store.workouts.isEmpty { EmptyLogHint() }
+                ForEach(groups) { g in
+                    Section {
+                        ForEach(g.workouts) { w in
+                            NavigationLink { WorkoutDetail(store: store, workout: w) } label: { WorkoutRow(store: store, workout: w) }
+                        }
+                    } header: {
+                        HStack {
+                            Hdr(g.title)
+                            Spacer()
+                            Text("\(g.workouts.count) \(g.workouts.count == 1 ? "Training" : "Trainings")")
+                                .font(Theme.text(.caption)).foregroundStyle(Theme.muted).textCase(nil)
+                        }
+                    }
+                }
+            }
+            .searchable(text: $search, prompt: "Training oder Übung suchen")
+            .navigationTitle("Verlauf")
+        }
+    }
+}
+
+struct WorkoutRow: View {
+    let store: LiftStore
+    let workout: Workout
+    var body: some View {
+        let s = Metrics.summary(workout, in: store.log)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(workout.name.isEmpty ? "Training" : workout.name).font(Theme.heading(.headline)).lineLimit(1)
+                Spacer()
+                Text(Fmt.date(workout.start)).font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+            }
+            Text(workout.exerciseOrder.compactMap { store.exercise($0)?.name }.joined(separator: " · "))
+                .font(Theme.text(.subheadline)).foregroundStyle(Theme.muted).lineLimit(2)
+            Text("\(s.sets) Sätze · \(Fmt.volume(s.volumeKg, store.unit))\(s.durationS >= 60 ? " · " + Fmt.duration(s.durationS) : "")")
+                .font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+struct WorkoutDetail: View {
+    let store: LiftStore
+    let workout: Workout
+
+    var body: some View {
+        let s = Metrics.summary(workout, in: store.log)
+        WebList {
+            Section {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(Fmt.date(workout.start) + " · " + workout.start.formatted(.dateTime.hour().minute().locale(Fmt.ch)))
+                        .font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                    HStack(spacing: 0) {
+                        Fact(value: s.durationS >= 60 ? Fmt.duration(s.durationS) : "–", label: "Dauer")
+                        Fact(value: "\(s.sets)", label: "Sätze")
+                        Fact(value: Fmt.int(s.reps), label: "Wdh.")
+                    }
+                    Fact(value: Fmt.volume(s.volumeKg, store.unit), label: "Volumen")
+                }
+                .padding(.vertical, 4)
+            }
+            ForEach(workout.exerciseOrder, id: \.self) { id in
+                let ex = store.exercise(id)
+                let sets = workout.sets.filter { $0.exerciseID == id }
+                Section {
+                    ForEach(Array(sets.enumerated()), id: \.offset) { i, set in
+                        SetRow(index: i + 1, text: Fmt.set(set, ex, store.unit),
+                               oneRM: Metrics.estimatedOneRepMax(weightKg: Metrics.load(set, ex), reps: set.reps).map { Fmt.weight($0, store.unit) },
+                               record: Metrics.isPersonalRecord(set, in: store.log), note: set.note)
+                    }
+                    if let ex {
+                        NavigationLink { ExerciseDetail(store: store, exercise: ex) } label: {
+                            Label("Verlauf von \(ex.name)", systemImage: "chart.xyaxis.line").font(Theme.text(.subheadline))
+                        }
+                    }
+                } header: { Hdr(ex?.name ?? "Übung") }
+            }
+        }
+        .navigationTitle(workout.name.isEmpty ? "Training" : workout.name)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Ein Satz: Nummer, Gewicht × Wdh., geschätztes 1RM; Bestleistung mit Pokal-Symbol und Text (nicht nur Farbe).
+struct SetRow: View {
+    let index: Int
+    let text: String
+    let oneRM: String?
+    var record = false
+    var note = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text("\(index)").font(Theme.heading(.subheadline)).foregroundStyle(Theme.muted).frame(width: 22, alignment: .leading)
+                Text(text).font(Theme.heading(.title3, bold: false)).monospacedDigit()
+                Spacer()
+                if record {
+                    Label("Bestleistung", systemImage: "trophy.fill").font(Theme.text(.caption, .semibold)).foregroundStyle(Theme.accent)
+                } else if let oneRM {
+                    Text("1RM ≈ \(oneRM)").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+                }
+            }
+            if !note.isEmpty { Text(note).font(Theme.text(.caption)).foregroundStyle(Theme.muted).padding(.leading, 32) }
+        }
+    }
+}

@@ -52,7 +52,9 @@ public enum Metrics {
         for w in log.workouts {
             let sets = w.sets.filter { $0.exerciseID == exerciseID }
             guard let first = sets.first else { continue }
-            let maxW = sets.map { load($0, ex) }.max() ?? 0
+            // Max-Gewicht nur aus geschafften Sätzen (0 Wdh. = Fehlversuch), ausser bei zeitbasierten Übungen
+            let done = ex?.isTimed == true ? sets : sets.filter { $0.reps > 0 }
+            let maxW = done.map { load($0, ex) }.max() ?? 0
             let best = sets.compactMap { estimatedOneRepMax(weightKg: load($0, ex), reps: $0.reps) }.max()
             out.append(ExerciseSession(date: first.date, sets: sets, maxWeightKg: maxW, best1RMKg: best,
                                        volumeKg: sets.reduce(0) { $0 + volume($1, ex) }))

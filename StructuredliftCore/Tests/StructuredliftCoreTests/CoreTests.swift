@@ -134,3 +134,13 @@ func realExportImports() throws {
     let again = try HeavySetCSV.parse(HeavySetCSV.export(log)).0
     #expect(again.workouts.flatMap(\.sets).count == report.rows)
 }
+
+@Test func failedAttemptIsNotMaxWeight() {
+    let ex = Exercise(name: "Deadlift")
+    let d = Date(timeIntervalSince1970: 1_700_000_000)
+    let w = Workout(name: "DL", start: d, end: d, sets: [
+        LoggedSet(exerciseID: ex.id, date: d, reps: 3, weightKg: 150),
+        LoggedSet(exerciseID: ex.id, date: d, reps: 0, weightKg: 170)])
+    let h = Metrics.history(of: ex.id, in: TrainingLog(exercises: [ex], workouts: [w]))
+    #expect(h.first?.maxWeightKg == 150)
+}

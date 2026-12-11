@@ -92,6 +92,31 @@ struct WebSection<Content: View>: View {
         UINavigationBar.appearance().standardAppearance = nav
         UINavigationBar.appearance().scrollEdgeAppearance = nav
         UINavigationBar.appearance().compactAppearance = nav
+
+        // Tab-Leiste wie in der Companion: Barlow Condensed, gewählter Tab zusätzlich mit hellem Hintergrund (nicht nur Farbe)
+        let tab = UITabBarAppearance()
+        tab.configureWithOpaqueBackground()
+        tab.backgroundColor = UIColor(Theme.bg)
+        tab.shadowColor = UIColor(Theme.line)
+        let tabFont = UIFont(name: "BarlowCondensed-SemiBold", size: 12) ?? .systemFont(ofSize: 12)
+        for item in [tab.stackedLayoutAppearance, tab.inlineLayoutAppearance, tab.compactInlineLayoutAppearance] {
+            item.normal.titleTextAttributes = [.font: tabFont, .kern: 0.8, .foregroundColor: UIColor(Theme.muted)]
+            item.normal.iconColor = UIColor(Theme.muted)
+            item.selected.titleTextAttributes = [.font: tabFont, .kern: 0.8, .foregroundColor: UIColor(Theme.accent)]
+            item.selected.iconColor = UIColor(Theme.accent)
+        }
+        tab.selectionIndicatorImage = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 44)).image { _ in
+            UIColor(Theme.panel2).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 0, y: 2, width: 64, height: 40), cornerRadius: 10).fill()
+            UIColor(Theme.accent).setFill()
+            UIBezierPath(roundedRect: CGRect(x: 20, y: 0, width: 24, height: 3), cornerRadius: 1.5).fill()
+        }.resizableImage(withCapInsets: UIEdgeInsets(top: 10, left: 22, bottom: 10, right: 22))
+        UITabBar.appearance().standardAppearance = tab
+        UITabBar.appearance().scrollEdgeAppearance = tab
+        let seg = font("BarlowCondensed-SemiBold", 15, .subheadline)
+        UISegmentedControl.appearance().selectedSegmentTintColor = UIColor(Theme.accent)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: seg, .foregroundColor: text], for: .normal)
+        UISegmentedControl.appearance().setTitleTextAttributes([.font: seg, .foregroundColor: UIColor(Theme.accentText)], for: .selected)
     }
 }
 
