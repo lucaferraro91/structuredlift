@@ -117,11 +117,15 @@ final class LiftStore {
     }
 
     /// Satz loggen (nächster offener oder zusätzlicher Satz); danach startet die Pause.
-    func logSet(entry: UUID, reps: Int, weightKg: Double, durationS: Int = 0) {
-        guard var a = active else { return }
+    /// Satz loggen; gibt die ID des geloggten Satzes zurück (für «Rückgängig»).
+    @discardableResult
+    func logSet(entry: UUID, reps: Int, weightKg: Double, durationS: Int = 0) -> UUID? {
+        guard var a = active, let e = a.entries.firstIndex(where: { $0.id == entry }) else { return nil }
+        let index = a.entries[e].nextOpenIndex ?? a.entries[e].sets.count
         a.log(entryID: entry, reps: reps, weightKg: weightKg, durationS: durationS, at: .now)
         active = a
         rest.start(restSeconds, next: nextText)
+        return a.entries[e].sets.indices.contains(index) ? a.entries[e].sets[index].id : nil
     }
 
     func undoSet(entry: UUID, set: UUID) {

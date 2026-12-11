@@ -149,7 +149,8 @@ struct EntryRow: View {
     }
 }
 
-/// Eine Übung im Training: Vorgabe, Pausen-Timer, Sätze «Vorgabe → geschafft», Eingabe mit «LOGGEN», Verlauf/Rekorde/Diagramm.
+/// Eine Übung im Training: Titel als Auswahl (andere Übung/Satz), Vorgabe, Pausen-Box, Eingabe mit «LOGGEN»
+/// (danach automatisch zur nächsten offenen Übung, mit «Rückgängig»), Verlauf (mit heute)/Rekorde/Diagramm.
 struct ExerciseLogger: View {
     let store: LiftStore
     @State var entryID: UUID
@@ -158,9 +159,13 @@ struct ExerciseLogger: View {
     @State private var prefilledAt = -1
     @State private var tab = Insight.history
     @State private var settingTM = false
+    @State private var last: LastLog?
     @FocusState private var focus: UUID?
 
     enum Insight: String, CaseIterable, Identifiable { case history = "Verlauf", records = "Rekorde", chart = "Diagramm"; var id: Self { self } }
+
+    /// Zuletzt geloggter Satz – für die Bestätigung mit «Rückgängig».
+    struct LastLog: Equatable { let entryID: UUID; let setID: UUID; let text: String; let record: Bool }
 
     var body: some View {
         if let w = store.active, let entry = w.entries.first(where: { $0.id == entryID }), let ex = store.exercise(entry.exerciseID) {
@@ -169,8 +174,9 @@ struct ExerciseLogger: View {
                 Section {
                     HStack(alignment: .top, spacing: 10) {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text((entry.item.map { $0.label + ". " } ?? "") + ex.name).font(Theme.heading(.title2))
+                            EntryMenu(store: store, workout: w, current: entry) { id in select(id) }
                             Text(targetLine(entry, ex)).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                            Text(progressLine(entry)).font(Theme.text(.subheadline, .semibold))
                             if entry.item?.intensity != nil && ex.trainingMaxKg == nil {
                                 Button { settingTM = true } label: {
                                     Label("Training Max fehlt – setzen", systemImage: "exclamationmark.triangle").font(Theme.text(.subheadline, .semibold))
@@ -182,33 +188,31 @@ struct ExerciseLogger: View {
                     }
                 }
                 Section {
-                    ForEach(Array(entry.sets.enumerated()), id: \.element.id) { i, set in
-                        SetCompareRow(index: i + 1, set: set, amrap: entry.item?.amrap == true, range: entry.item?.repsMax,
-                                      ex: ex, unit: store.unit, record: set.isDone && (Metrics.isPersonalRecord(set.logged(ex.id), in: store.log) || Metrics.isRepRecord(set.logged(ex.id), in: store.log)))
-                            .swipeActions {
-                                if set.isDone {
-                                    Button(role: .destructive) { store.undoSet(entry: entry.id, set: set.id) } label: {
-                                        Label("Zurücknehmen", systemImage: "arrow.uturn.backward")
-                                    }
-                                }
+                    if let last {
+                        HStack(spacing: 8) {
+                            Image(systemName: last.record ? "trophy.fill" : "checkmark.circle.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
+                            Text((last.record ? "Rekord! " : "Geloggt: ") + last.text).font(Theme.text(.subheadline, .semibold)).lineLimit(2)
+                            Spacer(minLength: 4)
+                            Button("Rückgängig") {
+                                store.undoSet(entry: last.entryID, set: last.setID)
+                                store.rest.stop()
+                                self.last = nil
+                                select(last.entryID)
                             }
+                            .font(Theme.heading(.subheadline)).buttonStyle(.borderless)
+                        }
                     }
-                    if entry.sets.isEmpty {
-                        Text("Keine Vorgabe – logge so viele Sätze, wie du machst.").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                    if entry.isComplete && entry.plannedCount > 0 {
+                        Label(w.nextEntry(after: entry.id) == nil ? "Alle Übungen erledigt." : "Alle Sätze erledigt – ein Extra-Satz geht trotzdem.",
+                              systemImage: "checkmark.circle").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
                     }
-                } header: {
-                    HStack { Text("#").frame(width: 22, alignment: .leading); Text("VORGABE").frame(maxWidth: .infinity, alignment: .leading); Text("GESCHAFFT").frame(maxWidth: .infinity, alignment: .leading) }
-                        .font(Theme.heading(.caption, bold: false)).tracking(1.2).foregroundStyle(Theme.muted)
-                }
-                Section {
                     HStack(spacing: 8) {
-                        InputBox(title: "Satz") { Text("\((entry.nextOpenIndex ?? entry.sets.count) + 1)").font(Theme.heading(.title2)) }
+                        InputBox(title: "Satz") {
+                            Text(setNumber(entry)).font(Theme.heading(.title2)).lineLimit(1).minimumScaleFactor(0.6)
+                        }
                         InputBox(title: store.unit.rawValue) { NumberField(value: $weight, decimals: true, focus: $focus, id: weightID, width: 70) }
                         InputBox(title: timed ? "Sek." : "Wdh.") { NumberField(value: $reps, decimals: false, focus: $focus, id: repsID, width: 50) }
-                        Button {
-                            focus = nil
-                            store.logSet(entry: entry.id, reps: timed ? 0 : Int(reps), weightKg: max(0, store.unit.toKg(weight)), durationS: timed ? Int(reps) : 0)
-                        } label: {
+                        Button { logTapped(entry, ex) } label: {
                             Text("LOGGEN").font(Theme.heading(.title3)).foregroundStyle(Theme.accentText)
                                 .frame(maxWidth: .infinity, minHeight: 58)
                                 .background(Theme.accent, in: RoundedRectangle(cornerRadius: 10))
@@ -222,22 +226,22 @@ struct ExerciseLogger: View {
                         RestButton("2:00") { store.rest.start(120, next: store.nextText) }
                     }
                     .frame(maxWidth: .infinity)
-                    if entry.isComplete, let next = w.nextEntry(after: entry.id) {
-                        Button { entryID = next.id; prefilledAt = -1 } label: {
-                            Label("Weiter: " + (next.item.map { $0.label + ". " } ?? "") + (store.exercise(next.exerciseID)?.name ?? "Übung"),
-                                  systemImage: "arrow.right.circle.fill").font(Theme.heading(.headline))
+                    if entry.plannedCount == 0 && entry.doneCount > 0, let next = w.nextEntry(after: entry.id) {
+                        Button { select(next.id) } label: {
+                            Label("Weiter: " + entryTitle(next), systemImage: "arrow.right.circle.fill").font(Theme.heading(.headline))
                         }
-                    } else if entry.isComplete {
+                    } else if w.nextEntry(after: entry.id) == nil && entry.isComplete {
                         Button { store.trainingPath.removeLast() } label: {
-                            Label("Alle Übungen erledigt – zur Übersicht", systemImage: "checkmark.circle.fill").font(Theme.heading(.headline))
+                            Label("Zur Übersicht – Training beenden", systemImage: "flag.checkered").font(Theme.heading(.headline))
                         }
                     }
                 }
-                Section { TodayFacts(store: store, entry: entry, ex: ex) }
+                Section { TodayFacts(store: store, w: w, ex: ex) }
                 Section {
                     Picker("Anzeige", selection: $tab) { ForEach(Insight.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                     switch tab {
                     case .history:
+                        TodayRow(store: store, w: w, ex: ex)
                         let sessions = Array(Metrics.history(of: ex.id, in: store.log).prefix(12))
                         if sessions.isEmpty { Text("Noch keine früheren Trainings.").foregroundStyle(Theme.muted) }
                         SessionRows(store: store, exercise: ex, sessions: sessions)
@@ -258,6 +262,7 @@ struct ExerciseLogger: View {
             .onAppear { prefill(w, entry) }
             .onChange(of: entry.doneCount) { prefill(store.active ?? w, entry, force: true) }
             .onChange(of: entryID) { if let a = store.active, let e = a.entries.first(where: { $0.id == entryID }) { prefill(a, e, force: true) } }
+            .sensoryFeedback(.success, trigger: last) { _, new in new?.record == true }
             .sheet(isPresented: $settingTM) { NavigationStack { WebList { ExerciseSettingsSection(store: store, exercise: ex) }
                 .navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { settingTM = false; if let a = store.active, let e = a.entries.first(where: { $0.id == entryID }) { prefill(a, e, force: true) } } } } }
@@ -270,12 +275,59 @@ struct ExerciseLogger: View {
     @State private var weightID = UUID()
     @State private var repsID = UUID()
 
+    private func select(_ id: UUID) {
+        guard id != entryID else { return }
+        withAnimation(.snappy) { entryID = id }
+    }
+
+    private func logTapped(_ entry: ActiveWorkout.Entry, _ ex: Exercise) {
+        focus = nil
+        let r = ex.isTimed ? 0 : Int(reps), kg = max(0, store.unit.toKg(weight)), sec = ex.isTimed ? Int(reps) : 0
+        let index = entry.nextOpenIndex
+        let target = index.map { entry.sets[$0] }
+        guard let setID = store.logSet(entry: entry.id, reps: r, weightKg: kg, durationS: sec),
+              let a = store.active, let e = a.entries.first(where: { $0.id == entry.id }),
+              let done = e.sets.first(where: { $0.id == setID }) else { return }
+        let logged = done.logged(ex.id)
+        let record = Metrics.isPersonalRecord(logged, in: store.log) || Metrics.isRepRecord(logged, in: store.log)
+        var text = entryTitle(e) + " " + Fmt.set(logged, ex, store.unit)
+        if let d = diff(done, target: target, ex) { text += " (\(d))" }
+        last = LastLog(entryID: e.id, setID: setID, text: text, record: record)
+        // Vorgabe erfüllt → gleich zur nächsten offenen Übung
+        if e.plannedCount > 0 && e.isComplete, let next = a.nextEntry(after: e.id) { select(next.id) }
+    }
+
+    /// «+2» Wdh. über der Vorgabe (bzw. «−1»), Gewicht abweichend: «+5 kg».
+    private func diff(_ s: ActiveWorkout.SetEntry, target: ActiveWorkout.SetEntry?, _ ex: Exercise) -> String? {
+        guard let t = target, t.isPlanned, !ex.isTimed else { return nil }
+        var parts: [String] = []
+        let dr = s.reps - (t.targetReps ?? s.reps)
+        if dr != 0 { parts.append(dr > 0 ? "+\(dr) Wdh." : "−\(-dr) Wdh.") }
+        let dw = store.unit.fromKg(s.weightKg) - store.unit.fromKg(t.targetWeightKg ?? s.weightKg)
+        if abs(dw) > 0.01 { parts.append((dw > 0 ? "+" : "−") + Fmt.num(abs(dw)) + " " + store.unit.rawValue) }
+        return parts.isEmpty ? nil : parts.joined(separator: ", ")
+    }
+
     private func prefill(_ w: ActiveWorkout, _ e: ActiveWorkout.Entry, force: Bool = false) {
         guard force || prefilledAt != e.doneCount else { return }
         let s = w.suggestion(for: e.id, log: store.log)
         weight = (store.unit.fromKg(s.weightKg) * 100).rounded() / 100
         reps = Double(store.exercise(e.exerciseID)?.isTimed == true ? s.durationS : s.reps)
         prefilledAt = e.doneCount
+    }
+
+    private func entryTitle(_ e: ActiveWorkout.Entry) -> String {
+        (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? "Übung")
+    }
+
+    private func setNumber(_ e: ActiveWorkout.Entry) -> String {
+        let n = (e.nextOpenIndex ?? e.sets.count) + 1
+        return e.plannedCount > 0 && n <= e.plannedCount ? "\(n)/\(e.plannedCount)" : "\(n)"
+    }
+
+    private func progressLine(_ e: ActiveWorkout.Entry) -> String {
+        if e.plannedCount == 0 { return e.doneCount == 0 ? "Noch kein Satz" : "\(e.doneCount) \(e.doneCount == 1 ? "Satz" : "Sätze") geloggt" }
+        return e.isComplete ? "Erledigt" : "\(e.doneCount) von \(e.plannedCount) Sätzen"
     }
 
     private func targetLine(_ e: ActiveWorkout.Entry, _ ex: Exercise) -> String {
@@ -286,66 +338,87 @@ struct ExerciseLogger: View {
     }
 }
 
-/// Satz: Nummer, Vorgabe, geschafft (mit Differenz und Pokal bei Bestleistung) oder «offen».
-struct SetCompareRow: View {
-    let index: Int
-    let set: ActiveWorkout.SetEntry
-    let amrap: Bool
-    let range: Int?
-    let ex: Exercise
-    let unit: WeightUnit
-    let record: Bool
+/// Titel der Übungsansicht als Menü: alle Übungen des Trainings mit Status – antippen wechselt.
+struct EntryMenu: View {
+    let store: LiftStore
+    let workout: ActiveWorkout
+    let current: ActiveWorkout.Entry
+    let select: (UUID) -> Void
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("\(index)").font(Theme.heading(.subheadline)).foregroundStyle(Theme.muted).frame(width: 22, alignment: .leading)
-            Text(targetText).font(Theme.text(.body)).foregroundStyle(Theme.muted).monospacedDigit()
-                .frame(maxWidth: .infinity, alignment: .leading)
-            HStack(spacing: 4) {
-                if set.isDone {
-                    Image(systemName: "checkmark").font(.caption.weight(.bold)).foregroundStyle(Theme.accent).accessibilityHidden(true)
-                    Text(actualText).font(Theme.heading(.headline)).monospacedDigit()
-                    if let d = diffText { Text(d).font(Theme.text(.caption, .semibold)).foregroundStyle(Theme.accent) }
-                    if record { Image(systemName: "trophy.fill").foregroundStyle(Theme.accent).accessibilityLabel("Bestleistung") }
-                } else {
-                    Text("offen").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+        Menu {
+            ForEach(workout.entries) { e in
+                Button { select(e.id) } label: {
+                    Label { Text(title(e) + " – " + status(e)); if let p = e.item?.prescription { Text(p) } }
+                        icon: { Image(systemName: e.id == current.id ? "arrow.right" : icon(e)) }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            HStack(spacing: 6) {
+                Text(title(current)).font(Theme.heading(.title2)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                Image(systemName: "chevron.down.circle.fill").font(.title3).foregroundStyle(Theme.accent)
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title(current)), andere Übung wählen")
     }
 
-    private func w(_ kg: Double) -> String { Fmt.num(unit.fromKg(kg)) }
-    private var targetText: String {
-        guard set.isPlanned else { return "–" }
-        let r = ex.isTimed ? "\(set.durationS) s"
-            : amrap ? "\(set.targetReps ?? 0)+" : range.map { $0 != set.targetReps ? "\(set.targetReps ?? 0)–\($0)" : "\($0)" } ?? "\(set.targetReps ?? 0)"
-        return (set.targetWeightKg ?? 0) > 0 ? "\(w(set.targetWeightKg!)) × \(r)" : "× \(r)"
+    private func title(_ e: ActiveWorkout.Entry) -> String {
+        (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? "Übung")
     }
-    private var actualText: String {
-        let r = ex.isTimed ? "\(set.durationS) s" : "\(set.reps)"
-        return set.weightKg > 0 ? "\(w(set.weightKg)) × \(r)" : "× \(r)"
+    private func status(_ e: ActiveWorkout.Entry) -> String {
+        e.skipped ? "übersprungen" : e.isComplete ? (e.plannedCount > 0 ? "erledigt" : "\(e.doneCount) Sätze")
+            : e.doneCount > 0 ? "\(e.doneCount) von \(e.plannedCount)" : "offen"
     }
-    /// «+2» Wdh. über der Vorgabe (bzw. «−1»), Gewicht abweichend: «+5 kg».
-    private var diffText: String? {
-        guard set.isPlanned, !ex.isTimed else { return nil }
-        var parts: [String] = []
-        let dr = set.reps - (set.targetReps ?? set.reps)
-        if dr != 0 { parts.append(dr > 0 ? "+\(dr)" : "−\(-dr)") }
-        let dw = unit.fromKg(set.weightKg) - unit.fromKg(set.targetWeightKg ?? set.weightKg)
-        if abs(dw) > 0.01 { parts.append((dw > 0 ? "+" : "−") + Fmt.num(abs(dw)) + " " + unit.rawValue) }
-        return parts.isEmpty ? nil : parts.joined(separator: " ")
+    private func icon(_ e: ActiveWorkout.Entry) -> String {
+        e.skipped ? "forward.end" : e.isComplete ? "checkmark.circle.fill" : e.doneCount > 0 ? "circle.lefthalf.filled" : "circle"
     }
 }
 
-/// Kennzahlen dieser Übung heute.
+/// «Heute» oben im Verlauf: alle heute geloggten Sätze dieser Übung (über A1, A2, B … hinweg),
+/// Pokal bei Rekord; lange drücken nimmt einen Satz zurück.
+struct TodayRow: View {
+    let store: LiftStore
+    let w: ActiveWorkout
+    let ex: Exercise
+
+    var body: some View {
+        let done = w.entries.filter { $0.exerciseID == ex.id && !$0.skipped }
+            .flatMap { e in e.sets.filter(\.isDone).map { (e, $0) } }
+            .sorted { ($0.1.doneAt ?? .distantPast) < ($1.1.doneAt ?? .distantPast) }
+        if !done.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("Heute").font(Theme.heading(.subheadline))
+                    Spacer()
+                    Text("lange drücken: zurücknehmen").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+                }
+                Text(done.map { _, s in
+                    let l = s.logged(ex.id)
+                    let rec = Metrics.isPersonalRecord(l, in: store.log) || Metrics.isRepRecord(l, in: store.log)
+                    return Fmt.set(l, ex, store.unit) + (rec ? " 🏆" : "")
+                }.joined(separator: " · "))
+                .font(Theme.text(.subheadline, .semibold)).monospacedDigit()
+            }
+            .padding(.vertical, 2)
+            .contextMenu {
+                ForEach(done, id: \.1.id) { e, s in
+                    Button(role: .destructive) { store.undoSet(entry: e.id, set: s.id) } label: {
+                        Label("Zurücknehmen: " + (e.item.map { $0.label + ". " } ?? "") + Fmt.set(s.logged(ex.id), ex, store.unit),
+                              systemImage: "arrow.uturn.backward")
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Kennzahlen dieser Übung heute (alle Einträge derselben Übung zusammen).
 struct TodayFacts: View {
     let store: LiftStore
-    let entry: ActiveWorkout.Entry
+    let w: ActiveWorkout
     let ex: Exercise
     var body: some View {
-        let done = entry.sets.filter(\.isDone).map { $0.logged(ex.id) }
+        let done = w.entries.filter { $0.exerciseID == ex.id && !$0.skipped }.flatMap { $0.sets.filter(\.isDone) }.map { $0.logged(ex.id) }
         let vol = done.reduce(0.0) { $0 + Metrics.volume($1, ex) }
         let orm = done.compactMap { Metrics.estimatedOneRepMax(weightKg: Metrics.load($0, ex), reps: $0.reps) }.max()
         let maxW = done.filter { $0.reps > 0 || ex.isTimed }.map { Metrics.load($0, ex) }.max()

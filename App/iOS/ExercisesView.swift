@@ -127,37 +127,82 @@ struct ExerciseSettingsSection: View {
     }
 }
 
-/// Diagramm mit Wahl des Werts (Max-Gewicht, 1RM, Volumen, Wdh.) und des Zeitraums.
+/// Diagramm mit Wahl des Werts (Max-Gewicht, 1RM, Volumen, Wdh.) und des Zeitraums;
+/// 3 M, 6 M und 1 J (Kalenderjahr) lassen sich mit ‹ › zurück- und vorblättern.
 struct ExerciseProgress: View {
     let store: LiftStore
     let exercise: Exercise
     enum Metric: String, CaseIterable, Identifiable { case max = "Max", oneRM = "1RM", volume = "Volumen", reps = "Wdh."; var id: Self { self } }
-    enum Span: String, CaseIterable, Identifiable { case year = "1 Jahr", three = "3 Jahre", all = "Alles"; var id: Self { self } }
+    enum Span: String, CaseIterable, Identifiable {
+        case m3 = "3 M", m6 = "6 M", year = "1 J", three = "3 J", all = "Alles"
+        var id: Self { self }
+        var pages: Bool { self == .m3 || self == .m6 || self == .year }
+    }
     @State private var metric = Metric.max
-    @State private var span = Span.all
+    @State private var span = Span.year
+    @State private var page = 0   // 0 = aktuell, 1 = eine Periode zurück …
 
     var body: some View {
         let sessions = Metrics.history(of: exercise.id, in: store.log)
+        let window = window(span, page)
+        let first = sessions.last?.date
         VStack(alignment: .leading, spacing: 10) {
             Picker("Wert", selection: $metric) { ForEach(Metric.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented)
-            ProgressChart(points: points(sessions), unit: store.unit, label: metric.rawValue, isWeight: metric != .reps)
-            if span != .year {
+            if span.pages {
+                HStack {
+                    Button { page += 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 32) }
+                        .disabled(first.map { $0 >= window.lowerBound } ?? true)
+                        .accessibilityLabel("Früherer Zeitraum")
+                    Spacer()
+                    Text(title(window)).font(Theme.heading(.headline)).monospacedDigit().foregroundStyle(Theme.text)
+                    Spacer()
+                    Button { page -= 1 } label: { Image(systemName: "chevron.right").frame(width: 44, height: 32) }
+                        .disabled(page == 0)
+                        .accessibilityLabel("Späterer Zeitraum")
+                }
+                .buttonStyle(.plain).foregroundStyle(Theme.accent)
+            }
+            ProgressChart(points: points(sessions, window), unit: store.unit, label: metric.rawValue,
+                          isWeight: metric != .reps, domain: span.pages ? window : nil)
+                .gesture(DragGesture(minimumDistance: 30).onEnded { g in
+                    guard span.pages, abs(g.translation.width) > abs(g.translation.height) else { return }
+                    if g.translation.width > 0, let first, first < window.lowerBound { page += 1 }
+                    if g.translation.width < 0, page > 0 { page -= 1 }
+                })
+            if !span.pages {
                 Text(metric == .volume || metric == .reps ? "Je Monat: Durchschnitt pro Training." : "Je Monat: bester Wert.")
                     .font(Theme.text(.caption)).foregroundStyle(Theme.muted)
             }
             Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented)
+                .onChange(of: span) { page = 0 }
         }
     }
 
-    private func points(_ sessions: [Metrics.ExerciseSession]) -> [ProgressChart.Point] {
-        let from: Date = switch span {
-        case .year: Calendar.current.date(byAdding: .year, value: -1, to: .now)!
-        case .three: Calendar.current.date(byAdding: .year, value: -3, to: .now)!
-        case .all: .distantPast
+    private func window(_ span: Span, _ page: Int) -> Range<Date> {
+        let cal = Calendar.current, now = Date.now
+        switch span {
+        case .year:
+            let y = cal.component(.year, from: now) - page
+            return cal.date(from: DateComponents(year: y, month: 1, day: 1))!..<cal.date(from: DateComponents(year: y + 1, month: 1, day: 1))!
+        case .m3, .m6:
+            let months = span == .m3 ? 3 : 6
+            let end = cal.date(byAdding: .month, value: -months * page, to: cal.startOfDay(for: now).addingTimeInterval(86_400))!
+            return cal.date(byAdding: .month, value: -months, to: end)!..<end
+        case .three: return cal.date(byAdding: .year, value: -3, to: now)!..<Date.distantFuture
+        case .all: return Date.distantPast..<Date.distantFuture
         }
-        let raw: [ProgressChart.Point] = sessions.filter { $0.date >= from }.reversed().compactMap { s in
+    }
+
+    private func title(_ w: Range<Date>) -> String {
+        if span == .year { return String(Calendar.current.component(.year, from: w.lowerBound)) }
+        let f = Date.FormatStyle.dateTime.month(.abbreviated).year(.twoDigits).locale(Locale(identifier: "de_CH"))
+        return "\(w.lowerBound.formatted(f)) – \(w.upperBound.addingTimeInterval(-86_400).formatted(f))"
+    }
+
+    private func points(_ sessions: [Metrics.ExerciseSession], _ w: Range<Date>) -> [ProgressChart.Point] {
+        let raw: [ProgressChart.Point] = sessions.filter { w.contains($0.date) }.reversed().compactMap { s in
             let v: Double? = switch metric {
             case .max: s.maxWeightKg
             case .oneRM: s.best1RMKg
@@ -167,7 +212,7 @@ struct ExerciseProgress: View {
             guard let v, v > 0 else { return nil }
             return ProgressChart.Point(date: s.date, kg: v)
         }
-        guard span != .year else { return raw }
+        guard !span.pages else { return raw }
         // Über mehrere Jahre: bester Wert je Monat (Volumen/Wdh.: Durchschnitt je Training) – sonst macht jedes leichte Training einen Zacken
         let cal = Calendar.current
         var buckets: [(Date, [Double])] = []
@@ -237,12 +282,20 @@ struct ProgressChart: View {
     let unit: WeightUnit
     let label: String
     var isWeight = true
+    /// Fester Zeitraum der x-Achse (beim Blättern), sonst automatisch.
+    var domain: Range<Date>? = nil
     private func v(_ p: Point) -> Double { isWeight ? unit.fromKg(p.kg) : p.kg }
+    /// Kurze Zeiträume: «12. Sep.», sonst «Sep. 25».
+    private func axisDate(_ d: Date) -> String {
+        let span = (domain?.upperBound ?? points.last?.date ?? d).timeIntervalSince(domain?.lowerBound ?? points.first?.date ?? d)
+        let f: Date.FormatStyle = span < 200 * 86_400 ? .dateTime.day().month(.abbreviated) : .dateTime.month(.abbreviated).year(.twoDigits)
+        return d.formatted(f.locale(Locale(identifier: "de_CH")))
+    }
 
     var body: some View {
         let best = points.max { $0.kg < $1.kg }
-        if points.count < 2 {
-            Text("Zu wenige Trainings im Zeitraum für ein Diagramm.").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+        if points.isEmpty || (points.count < 2 && domain == nil) {
+            Text(points.isEmpty ? "Keine Trainings in diesem Zeitraum." : "Zu wenige Trainings im Zeitraum für ein Diagramm.").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
         } else {
             Chart {
                 ForEach(points) { p in
@@ -268,6 +321,7 @@ struct ProgressChart: View {
                         }
                 }
             }
+            .chartXScale(domain: domain.map { $0.lowerBound...$0.upperBound } ?? (points.first!.date...points.last!.date))
             .chartYAxis {
                 AxisMarks { v in
                     AxisGridLine().foregroundStyle(Theme.line)
@@ -277,11 +331,12 @@ struct ProgressChart: View {
             .chartXAxis {
                 AxisMarks(values: .automatic(desiredCount: 4)) { v in
                     AxisGridLine().foregroundStyle(Theme.line)
-                    AxisValueLabel { if let d = v.as(Date.self) { Text(Fmt.shortDate(d)).font(Theme.text(.caption2)) } }
+                    AxisValueLabel { if let d = v.as(Date.self) { Text(axisDate(d)).font(Theme.text(.caption2)) } }
                 }
             }
             .frame(height: 200)
             .padding(.top, 18)
+            .contentShape(Rectangle())
             .accessibilityLabel("\(label): \(points.count) Trainings, höchster Wert \(best.map { isWeight ? Fmt.weight($0.kg, unit) : Fmt.num($0.kg, digits: 0) } ?? "–")")
         }
     }
