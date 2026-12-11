@@ -13,7 +13,7 @@ settings:
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
-    DEVELOPMENT_TEAM: ""   # Team-ID aus dem Apple Developer Program eintragen
+    DEVELOPMENT_TEAM: 69LHGF95XX   # Team «Luca Ferraro» (Apple Developer Program)
 packages:
   StructuredliftCore:
     path: StructuredliftCore
