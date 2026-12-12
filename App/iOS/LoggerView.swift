@@ -21,6 +21,7 @@ struct WorkoutOverview: View {
                             Fact(value: Fmt.clock(ctx.date.timeIntervalSince(w.start), hours: true), label: "Dauer")
                             Fact(value: "\(w.doneCount) / \(w.setCount)", label: "Sätze")
                             Fact(value: "\(w.entries.filter { $0.isComplete && !$0.skipped }.count) / \(w.entries.filter { !$0.skipped }.count)", label: "Übungen")
+                            if let hr = store.health.heartRate { Fact(value: "\(hr)", label: "Puls") }
                         }
                     }
                 }
@@ -255,6 +256,9 @@ struct ExerciseLogger: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil }.font(Theme.heading(.subheadline)) }
+                if store.health.watchConnected || store.health.heartRate != nil {
+                    ToolbarItem(placement: .topBarTrailing) { HeartBadge(health: store.health) }
+                }
             }
             .onAppear { prefill(w, entry) }
             .onChange(of: entry.doneCount) { prefill(store.active ?? w, entry, force: true) }
@@ -413,6 +417,21 @@ struct TodayRow: View {
                 }
             }
         }
+    }
+}
+
+/// Puls von der Watch (Symbol + Zahl + «Puls», nicht nur Farbe).
+struct HeartBadge: View {
+    let health: HealthBridge
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "heart.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
+            Text(health.heartRate.map(String.init) ?? "--").font(Theme.heading(.headline)).monospacedDigit()
+            Text("Puls").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+        }
+        .padding(.horizontal, 6)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Puls \(health.heartRate.map(String.init) ?? "unbekannt")")
     }
 }
 

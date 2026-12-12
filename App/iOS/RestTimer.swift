@@ -14,6 +14,8 @@ final class RestTimer {
     private(set) var finished = false
     private(set) var next: String?
     private static let id = "rest"
+    /// Wird nach jeder Änderung aufgerufen (z. B. um die Watch nachzuführen).
+    var onChange: (@MainActor () -> Void)?
 
     init() {
         // Laufende Pause nach Neustart der App wieder aufnehmen
@@ -65,6 +67,7 @@ final class RestTimer {
         d.set(end?.timeIntervalSince1970 ?? 0, forKey: "restEnd")
         d.set(total, forKey: "restTotal")
         d.set(next, forKey: "restNext")
+        onChange?()
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: [Self.id])
         center.removeDeliveredNotifications(withIdentifiers: [Self.id])

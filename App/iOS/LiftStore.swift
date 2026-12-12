@@ -25,9 +25,11 @@ final class LiftStore {
     }
     /// Laufendes Training im Logger; jede Änderung wird sofort gespeichert.
     var active: ActiveWorkout? {
-        didSet { if active != oldValue { saveActive() } }
+        didSet { if active != oldValue { saveActive(); if active != nil { syncWatch() } } }
     }
     let rest = RestTimer()
+    /// Apple Watch + Health (Puls live, Workout speichern).
+    let health = HealthBridge()
     /// Navigation im Tab «Training» (Ordner → Plan → Training → Übung).
     var trainingPath: [TrainingRoute] = []
     /// Eben gespeichertes Training (Zusammenfassung anzeigen).
@@ -48,6 +50,19 @@ final class LiftStore {
         unit = WeightUnit(rawValue: UserDefaults.standard.string(forKey: "unit") ?? "") ?? .kg
         let r = UserDefaults.standard.integer(forKey: "restSeconds")
         restSeconds = r > 0 ? r : 120
+        rest.onChange = { [weak self] in self?.syncWatch() }
+    }
+
+    /// Stand für die Watch: Übung, Sätze, Pause, Als Nächstes.
+    var watchState: WatchState? {
+        guard let a = active else { return nil }
+        let current = a.nextOpen.map { n in (n.entry.item.map { $0.label + ". " } ?? "") + (exercise(n.entry.exerciseID)?.name ?? "Übung") }
+        return WatchState(title: a.name, exercise: current, setsDone: a.doneCount, setsTotal: a.setCount,
+                          restEnd: rest.end, next: nextText)
+    }
+
+    private func syncWatch() {
+        if let s = watchState { health.send(s) }
     }
 
     func exercise(_ id: UUID) -> Exercise? { exerciseByID[id] }
@@ -114,6 +129,7 @@ final class LiftStore {
     func start(_ w: ActiveWorkout) {
         active = w
         rest.stop()
+        if let s = watchState { health.startWorkout(s) }
     }
 
     /// Training aus einem Plan starten; fehlende Übungen werden angelegt.
@@ -223,7 +239,8 @@ final class LiftStore {
         guard let a = active else { return nil }
         rest.stop()
         active = nil
-        guard let w = a.finished(end: .now) else { return nil }
+        guard let w = a.finished(end: .now) else { health.discard(); return nil }
+        health.finish()
         var l = log
         l.workouts.append(w)
         apply(l)
@@ -234,6 +251,7 @@ final class LiftStore {
     func discardActive() {
         rest.stop()
         active = nil
+        health.discard()
     }
 
     /// Neue Übung anlegen (oder bestehende gleichen Namens zurückgeben).

@@ -28,6 +28,13 @@ struct SettingsView: View {
                 } header: { Hdr("Training") } footer: {
                     Text("Startet nach jedem abgehakten Satz. Im Training lässt sie sich um 15 s verlängern oder verkürzen.")
                 }
+                if store.health.isAvailable {
+                    Section {
+                        Toggle("Apple Watch mitstarten", isOn: Bindable(store.health).useWatch)
+                    } header: { Hdr("Apple Watch & Health") } footer: {
+                        Text("Beim Start eines Trainings öffnet sich Structuredlift auf der Watch: Puls und Energie erscheinen live im Training, die Watch vibriert am Ende der Pause, und am Schluss wird das Krafttraining in Apple Health gespeichert.")
+                    }
+                }
                 Section {
                     LabeledContent("Trainings", value: Fmt.int(store.log.workouts.count))
                     LabeledContent("Übungen", value: Fmt.int(store.log.exercises.count))

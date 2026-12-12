@@ -207,3 +207,12 @@ func realExportImports() throws {
     #expect(RoutineItem(group: "D", exerciseName: "x", sets: 3, repsMin: 8, repsMax: 12).prescription == "3 × 8–12")
     #expect(RoutineItem(group: "A", exerciseName: "x", sets: 2, repsMin: 6, repsMax: 6, intensity: 0.725).prescription == "2 × 6 @ 72.5 %")
 }
+
+@Test func watchMessageRoundTrip() {
+    let s = WatchState(title: "531 Deadlift", exercise: "A1. Deadlift", setsDone: 2, setsTotal: 14,
+                       restEnd: Date(timeIntervalSince1970: 1_800_000_000), next: "A2. Deadlift: 110 kg × 5")
+    for m in [WatchMessage.state(s), .finish, .discard, .vitals(heartRate: 128, kcal: 41.5), .vitals(heartRate: nil, kcal: 0)] {
+        #expect(WatchMessage.decode(m.encoded()) == m)
+    }
+    #expect(WatchMessage.decode(Data("x".utf8)) == nil)
+}
