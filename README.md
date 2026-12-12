@@ -23,3 +23,22 @@ Das Xcode-Projekt wird aus `project.yml` erzeugt und ist nicht in git:
 
 Ziele: `Structuredlift` (iPhone, HealthKit) mit eingebetteter Watch-App `StructuredliftWatch` (HealthKit, Workout im Hintergrund).
 Änderungen an Zielen, Info.plist oder Berechtigungen in `project.yml` machen, nicht in Xcode. Paket-Tests: `cd StructuredliftCore && swift test`.
+
+## TestFlight
+
+Einmalig (Luca):
+1. In Xcode → Einstellungen → Accounts mit der Apple-ID angemeldet sein (Team 69LHGF95XX).
+2. In [App Store Connect](https://appstoreconnect.apple.com) → Apps → «+» → Neue App: iOS,
+   Bundle-ID `com.structuredride.structuredlift`, SKU z. B. `structuredlift`.
+3. In TestFlight → Interne Tests eine Gruppe anlegen und sich selbst eintragen.
+
+Jede neue Version:
+
+```bash
+scripts/testflight.sh
+```
+
+Das Skript baut iPhone- und Watch-App, setzt die Build-Nummer (Anzahl Commits) und lädt hoch.
+Nach 10–30 Minuten ist der Build in der TestFlight-App; die Watch-App kommt mit.
+Alternativ in Xcode: Ziel «Any iOS Device», Product → Archive, dann Distribute App → App Store Connect.
+Neue Versionsnummer (z. B. 0.2.0): `MARKETING_VERSION` in `project.yml`.
