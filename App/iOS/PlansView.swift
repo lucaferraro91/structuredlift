@@ -14,6 +14,7 @@ struct PlanBrowser: View {
     @State private var importing = false
     @State private var exportURL: URL?
     @State private var editing: Routine?
+    @State private var replacing: Routine?
 
     var body: some View {
         let folders = store.plans.subfolders(of: path)
@@ -68,25 +69,20 @@ struct PlanBrowser: View {
             if !plans.isEmpty {
                 Section {
                     ForEach(plans) { r in
-                        NavigationLink(value: TrainingRoute.plan(r.id)) { PlanRow(store: store, plan: r) }
+                        Button { startTapped(r) } label: {
+                            HStack { PlanRow(store: store, plan: r); Spacer(); Image(systemName: "play.fill").foregroundStyle(Theme.accent) }
+                        }
+                        .foregroundStyle(Theme.text)
+                        .contextMenu {
+                            Button { editing = r } label: { Label("Bearbeiten", systemImage: "pencil") }
+                            Button(role: .destructive) { deletingPlan = r } label: { Label("Löschen", systemImage: "trash") }
+                        }
                             .swipeActions {
                                 Button(role: .destructive) { deletingPlan = r } label: { Label("Löschen", systemImage: "trash") }
                                 Button { editing = r } label: { Label("Bearbeiten", systemImage: "pencil") }
                             }
                     }
                 } header: { if !path.isEmpty { Hdr(path.last!) } }
-            }
-            if path.isEmpty {
-                Section {
-                    HStack {
-                        Text("Pläne aus Zwischenablage")
-                        Spacer()
-                        ClipboardPaste { t in
-                            if LiftStore.kind(of: t) == .plans { store.importPlans(text: t!) }
-                            else { store.message = "In der Zwischenablage sind keine Pläne (Zeilen mit «## Name»)." }
-                        }
-                    }
-                } footer: { Text("Plan-Text kopieren (z. B. aus einer Notiz oder Mail) und hier einfügen.") }
             }
             if folders.isEmpty && plans.isEmpty {
                 Section {
@@ -107,6 +103,19 @@ struct PlanBrowser: View {
                 } label: { Label("Neu", systemImage: "plus") }
             }
             if path.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    PasteButton(payloadType: String.self) { items in
+                        let t = items.first
+                        Task { @MainActor in
+                            if LiftStore.kind(of: t) == .plans { store.importPlans(text: t!) }
+                            else { store.message = "In der Zwischenablage sind keine Pläne (Zeilen mit «## Name»)." }
+                        }
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonBorderShape(.circle)
+                    .tint(Theme.accent)
+                    .accessibilityLabel("Pläne aus Zwischenablage einsetzen")
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { importing = true } label: { Label("Pläne importieren (Datei)", systemImage: "square.and.arrow.down") }
@@ -145,6 +154,14 @@ struct PlanBrowser: View {
             Button("Abbrechen", role: .cancel) {}
         } message: { Text("Deine Trainings im Verlauf bleiben.") }
         .sheet(item: $editing) { r in PlanEditor(store: store, plan: r) }
+        .confirmationDialog("Es läuft schon ein Training («\(store.active?.name ?? "")»).",
+                            isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), titleVisibility: .visible) {
+            Button("Laufendes Training fortsetzen") { store.trainingPath.append(.workout) }
+            Button("Verwerfen und «\(replacing?.name ?? "")» starten", role: .destructive) {
+                if let r = replacing { store.discardActive(); store.start(plan: r); store.trainingPath.append(.workout) }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        }
         .sheet(item: Binding(get: { exportURL.map(ShareItem.init) }, set: { if $0 == nil { exportURL = nil } })) { item in
             ShareSheet(url: item.url)
         }
@@ -181,6 +198,18 @@ struct ClipboardPaste: View {
     }
 }
 
+extension PlanBrowser {
+    /// Plan antippen startet das Training direkt (ohne Vorschau). Läuft schon dasselbe, geht es dorthin.
+    fileprivate func startTapped(_ r: Routine) {
+        if let a = store.active {
+            if a.routineID == r.id { store.trainingPath.append(.workout) } else { replacing = r }
+            return
+        }
+        store.start(plan: r)
+        store.trainingPath.append(.workout)
+    }
+}
+
 struct ShareItem: Identifiable { let url: URL; var id: URL { url } }
 
 struct ShareSheet: UIViewControllerRepresentable {
@@ -209,56 +238,6 @@ func uniqueNames(_ plan: Routine) -> [String] {
     var seen = Set<String>(), out: [String] = []
     for i in plan.items where seen.insert(i.exerciseName.lowercased()).inserted { out.append(i.exerciseName) }
     return out
-}
-
-/// Plan ansehen: Übungen mit Vorgabe und berechnetem Gewicht, «Training starten», bearbeiten.
-struct PlanPreview: View {
-    let store: LiftStore
-    let planID: UUID
-    @State private var editing: Routine?
-    @State private var replaceRunning = false
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        if let plan = store.plans.routines.first(where: { $0.id == planID }) {
-            WebList {
-                Section {
-                    Button { startTapped(plan) } label: {
-                        Label("Training starten", systemImage: "play.fill").font(Theme.heading(.headline))
-                    }
-                    if let d = store.lastDone(plan) {
-                        LabeledContent("Zuletzt", value: Fmt.date(d))
-                    }
-                } footer: {
-                    if !plan.folder.isEmpty { Text(plan.folder.joined(separator: " › ")) }
-                }
-                Section {
-                    ForEach(Array(plan.items.enumerated()), id: \.offset) { _, item in
-                        PlanItemRow(store: store, item: item)
-                    }
-                    if plan.items.isEmpty { Text("Noch keine Übungen – über «Bearbeiten» hinzufügen.").foregroundStyle(Theme.muted) }
-                } header: { Hdr("Übungen") }
-            }
-            .navigationTitle(plan.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Bearbeiten") { editing = plan } } }
-            .sheet(item: $editing) { r in PlanEditor(store: store, plan: r) }
-            .confirmationDialog("Es läuft schon ein Training («\(store.active?.name ?? "")»).", isPresented: $replaceRunning, titleVisibility: .visible) {
-                Button("Laufendes verwerfen und neu starten", role: .destructive) {
-                    store.discardActive(); store.start(plan: plan); store.trainingPath.append(.workout)
-                }
-                Button("Abbrechen", role: .cancel) {}
-            } message: { Text("Beende oder verwirf zuerst das laufende Training, oder ersetze es durch diesen Plan.") }
-        } else {
-            Text("Plan nicht gefunden.").foregroundStyle(Theme.muted)
-        }
-    }
-
-    private func startTapped(_ plan: Routine) {
-        if store.active != nil { replaceRunning = true; return }
-        store.start(plan: plan)
-        store.trainingPath.append(.workout)
-    }
 }
 
 /// Eine Planzeile: «A3. Deadlift  1 × 5+ @ 85 % · 136 kg» (bzw. Hinweis, wenn das Training Max fehlt).

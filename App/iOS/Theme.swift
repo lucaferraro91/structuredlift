@@ -55,7 +55,7 @@ struct WebList<Content: View>: View {
                 .listRowSeparatorTint(Theme.line)
         }
         .scrollContentBackground(.hidden)
-        .background(Theme.bg)
+        .background { Theme.bg.ignoresSafeArea() }   // auch hinter Tastatur und Leisten, sonst blitzt Schwarz durch
     }
 }
 

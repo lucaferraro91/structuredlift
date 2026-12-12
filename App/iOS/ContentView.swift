@@ -31,7 +31,7 @@ struct TrainingHome: View {
                 .navigationDestination(for: TrainingRoute.self) { route in
                     switch route {
                     case .folder(let p): PlanBrowser(store: store, path: p)
-                    case .plan(let id): PlanPreview(store: store, planID: id)
+                    case .plan: EmptyView()
                     case .workout: WorkoutOverview(store: store)
                     case .exercise(let id): ExerciseLogger(store: store, entryID: id)
                     }

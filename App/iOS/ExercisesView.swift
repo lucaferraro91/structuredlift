@@ -132,6 +132,7 @@ struct ExerciseSettingsSection: View {
 struct ExerciseProgress: View {
     let store: LiftStore
     let exercise: Exercise
+    var height: CGFloat = 200
     enum Metric: String, CaseIterable, Identifiable { case max = "Max", oneRM = "1RM", volume = "Volumen", reps = "Wdh."; var id: Self { self } }
     enum Span: String, CaseIterable, Identifiable {
         case m3 = "3 M", m6 = "6 M", year = "1 J", three = "3 J", all = "Alles"
@@ -164,7 +165,7 @@ struct ExerciseProgress: View {
                 .buttonStyle(.plain).foregroundStyle(Theme.accent)
             }
             ProgressChart(points: points(sessions, window), unit: store.unit, label: metric.rawValue,
-                          isWeight: metric != .reps, domain: span.pages ? window : nil)
+                          isWeight: metric != .reps, domain: span.pages ? window : nil, height: height)
                 .gesture(DragGesture(minimumDistance: 30).onEnded { g in
                     guard span.pages, abs(g.translation.width) > abs(g.translation.height) else { return }
                     if g.translation.width > 0, let first, first < window.lowerBound { page += 1 }
@@ -284,6 +285,7 @@ struct ProgressChart: View {
     var isWeight = true
     /// Fester Zeitraum der x-Achse (beim Blättern), sonst automatisch.
     var domain: Range<Date>? = nil
+    var height: CGFloat = 200
     private func v(_ p: Point) -> Double { isWeight ? unit.fromKg(p.kg) : p.kg }
     /// Kurze Zeiträume: «12. Sep.», sonst «Sep. 25».
     private func axisDate(_ d: Date) -> String {
@@ -334,7 +336,7 @@ struct ProgressChart: View {
                     AxisValueLabel { if let d = v.as(Date.self) { Text(axisDate(d)).font(Theme.text(.caption2)) } }
                 }
             }
-            .frame(height: 200)
+            .frame(height: height)
             .padding(.top, 18)
             .contentShape(Rectangle())
             .accessibilityLabel("\(label): \(points.count) Trainings, höchster Wert \(best.map { isWeight ? Fmt.weight($0.kg, unit) : Fmt.num($0.kg, digits: 0) } ?? "–")")

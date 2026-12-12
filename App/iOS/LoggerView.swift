@@ -162,7 +162,7 @@ struct ExerciseLogger: View {
     @State private var last: LastLog?
     @FocusState private var focus: UUID?
 
-    enum Insight: String, CaseIterable, Identifiable { case history = "Verlauf", records = "Rekorde", chart = "Diagramm"; var id: Self { self } }
+    enum Insight: String, CaseIterable, Identifiable { case history = "Verlauf", records = "Rekorde"; var id: Self { self } }
 
     /// Zuletzt geloggter Satz – für die Bestätigung mit «Rückgängig».
     struct LastLog: Equatable { let entryID: UUID; let setID: UUID; let text: String; let record: Bool }
@@ -171,23 +171,31 @@ struct ExerciseLogger: View {
         if let w = store.active, let entry = w.entries.first(where: { $0.id == entryID }), let ex = store.exercise(entry.exerciseID) {
             let timed = ex.isTimed
             WebList {
+                // Oben: Diagramm (Max / 1RM / Volumen / Wdh., blätterbar)
+                Section { ExerciseProgress(store: store, exercise: ex, height: 230) }
+                // Mitte: Übung wechseln und Sätze loggen
                 Section {
-                    HStack(alignment: .top, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 4) {
+                        Button { step(-1, w) } label: { Image(systemName: "chevron.left").font(.title3.weight(.semibold)).frame(width: 36, height: 44) }
+                            .disabled(w.entries.first?.id == entry.id)
+                            .accessibilityLabel("Vorherige Übung")
+                        VStack(spacing: 2) {
                             EntryMenu(store: store, workout: w, current: entry) { id in select(id) }
-                            Text(targetLine(entry, ex)).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
-                            Text(progressLine(entry)).font(Theme.text(.subheadline, .semibold))
-                            if entry.item?.intensity != nil && ex.trainingMaxKg == nil {
-                                Button { settingTM = true } label: {
-                                    Label("Training Max fehlt – setzen", systemImage: "exclamationmark.triangle").font(Theme.text(.subheadline, .semibold))
-                                }
-                            }
+                            Text(targetLine(entry, ex) + " · " + progressLine(entry)).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                                .multilineTextAlignment(.center)
                         }
-                        Spacer(minLength: 0)
-                        RestBox(timer: store.rest)
+                        .frame(maxWidth: .infinity)
+                        Button { step(1, w) } label: { Image(systemName: "chevron.right").font(.title3.weight(.semibold)).frame(width: 36, height: 44) }
+                            .disabled(w.entries.last?.id == entry.id)
+                            .accessibilityLabel("Nächste Übung")
                     }
-                }
-                Section {
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(Theme.accent)
+                    if entry.item?.intensity != nil && ex.trainingMaxKg == nil {
+                        Button { settingTM = true } label: {
+                            Label("Training Max fehlt – setzen", systemImage: "exclamationmark.triangle").font(Theme.text(.subheadline, .semibold))
+                        }
+                    }
                     if let last {
                         HStack(spacing: 8) {
                             Image(systemName: last.record ? "trophy.fill" : "checkmark.circle.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
@@ -202,10 +210,6 @@ struct ExerciseLogger: View {
                             .font(Theme.heading(.subheadline)).buttonStyle(.borderless)
                         }
                     }
-                    if entry.isComplete && entry.plannedCount > 0 {
-                        Label(w.nextEntry(after: entry.id) == nil ? "Alle Übungen erledigt." : "Alle Sätze erledigt – ein Extra-Satz geht trotzdem.",
-                              systemImage: "checkmark.circle").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
-                    }
                     HStack(spacing: 8) {
                         InputBox(title: "Satz") {
                             Text(setNumber(entry)).font(Theme.heading(.title2)).lineLimit(1).minimumScaleFactor(0.6)
@@ -219,24 +223,19 @@ struct ExerciseLogger: View {
                         }
                         .buttonStyle(.plain)
                     }
-                    HStack(spacing: 8) {
-                        RestButton("−0:15") { store.rest.adjust(-15) }
-                        RestButton("+0:15") { store.rest.adjust(15) }
-                        RestButton("1:00") { store.rest.start(60, next: store.nextText) }
-                        RestButton("2:00") { store.rest.start(120, next: store.nextText) }
+                    if entry.isComplete && entry.plannedCount > 0 {
+                        Label(w.nextEntry(after: entry.id) == nil ? "Alle Übungen erledigt." : "Alle Sätze erledigt – ein Extra-Satz geht trotzdem.",
+                              systemImage: "checkmark.circle").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
                     }
-                    .frame(maxWidth: .infinity)
-                    if entry.plannedCount == 0 && entry.doneCount > 0, let next = w.nextEntry(after: entry.id) {
-                        Button { select(next.id) } label: {
-                            Label("Weiter: " + entryTitle(next), systemImage: "arrow.right.circle.fill").font(Theme.heading(.headline))
-                        }
-                    } else if w.nextEntry(after: entry.id) == nil && entry.isComplete {
+                    if w.nextEntry(after: entry.id) == nil && entry.isComplete {
                         Button { store.trainingPath.removeLast() } label: {
                             Label("Zur Übersicht – Training beenden", systemImage: "flag.checkered").font(Theme.heading(.headline))
                         }
                     }
                 }
-                Section { TodayFacts(store: store, w: w, ex: ex) }
+                // Satzpause
+                Section { RestPanel(timer: store.rest, next: store.nextText) }
+                // Unten: Verlauf (mit heute) und Rekorde
                 Section {
                     Picker("Anzeige", selection: $tab) { ForEach(Insight.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
                     switch tab {
@@ -249,12 +248,10 @@ struct ExerciseLogger: View {
                         let maxes = Metrics.repMaxes(of: ex.id, in: store.log, reps: [1, 2, 3, 4, 5, 6, 8, 10, 12])
                         if maxes.isEmpty { Text("Noch keine Bestleistungen.").foregroundStyle(Theme.muted) }
                         RecordRows(store: store, maxes: maxes)
-                    case .chart:
-                        ExerciseProgress(store: store, exercise: ex)
                     }
                 }
             }
-            .navigationTitle(ex.name)
+            .navigationTitle(w.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil }.font(Theme.heading(.subheadline)) }
@@ -274,6 +271,13 @@ struct ExerciseLogger: View {
 
     @State private var weightID = UUID()
     @State private var repsID = UUID()
+
+    /// ‹ › : vorherige/nächste Übung in der Reihenfolge des Trainings.
+    private func step(_ d: Int, _ w: ActiveWorkout) {
+        guard let i = w.entries.firstIndex(where: { $0.id == entryID }), w.entries.indices.contains(i + d) else { return }
+        last = nil
+        select(w.entries[i + d].id)
+    }
 
     private func select(_ id: UUID) {
         guard id != entryID else { return }
@@ -355,7 +359,7 @@ struct EntryMenu: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Text(title(current)).font(Theme.heading(.title2)).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                Text(title(current)).font(Theme.heading(.title2)).foregroundStyle(Theme.text).multilineTextAlignment(.center)
                 Image(systemName: "chevron.down.circle.fill").font(.title3).foregroundStyle(Theme.accent)
             }
         }
@@ -412,27 +416,6 @@ struct TodayRow: View {
     }
 }
 
-/// Kennzahlen dieser Übung heute (alle Einträge derselben Übung zusammen).
-struct TodayFacts: View {
-    let store: LiftStore
-    let w: ActiveWorkout
-    let ex: Exercise
-    var body: some View {
-        let done = w.entries.filter { $0.exerciseID == ex.id && !$0.skipped }.flatMap { $0.sets.filter(\.isDone) }.map { $0.logged(ex.id) }
-        let vol = done.reduce(0.0) { $0 + Metrics.volume($1, ex) }
-        let orm = done.compactMap { Metrics.estimatedOneRepMax(weightKg: Metrics.load($0, ex), reps: $0.reps) }.max()
-        let maxW = done.filter { $0.reps > 0 || ex.isTimed }.map { Metrics.load($0, ex) }.max()
-        HStack(spacing: 0) {
-            let u = store.unit.rawValue
-            Fact(value: Fmt.num(store.unit.fromKg(vol), digits: 0), label: "Volumen \(u)")
-            Fact(value: orm.map { Fmt.num(store.unit.fromKg($0)) } ?? "–", label: "1RM \(u)")
-            Fact(value: maxW.map { Fmt.num(store.unit.fromKg($0)) } ?? "–", label: "Max \(u)")
-            Fact(value: "\(done.count)", label: "Sätze")
-            Fact(value: "\(done.reduce(0) { $0 + $1.reps })", label: "Wdh.")
-        }
-    }
-}
-
 struct InputBox<Content: View>: View {
     let title: String
     @ViewBuilder let content: Content
@@ -444,32 +427,51 @@ struct InputBox<Content: View>: View {
     }
 }
 
-/// Pause neben der Vorgabe: Restzeit gross, nach Ablauf «Los» mit Glocke; ohne Pause «–:––».
-struct RestBox: View {
+/// Satzpause in der Übungsansicht: Restzeit gross mit Fortschritt, −0:15 / +0:15 / 1:00 / 2:00 und Stopp.
+struct RestPanel: View {
     let timer: RestTimer
+    let next: String?
+
     var body: some View {
-        VStack(spacing: 0) {
-            Text("PAUSE").font(Theme.heading(.caption2, bold: false)).tracking(1.2).foregroundStyle(Theme.muted)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("SATZPAUSE").font(Theme.heading(.caption, bold: false)).tracking(1.4).foregroundStyle(Theme.muted)
+                Spacer()
+                if timer.isRunning || timer.finished {
+                    Button { timer.stop() } label: { Label(timer.finished ? "OK" : "Stopp", systemImage: timer.finished ? "checkmark" : "stop.fill") }
+                        .font(Theme.heading(.subheadline)).buttonStyle(.borderless).foregroundStyle(Theme.accent)
+                        .accessibilityLabel(timer.finished ? "Hinweis schliessen" : "Pause beenden")
+                }
+            }
             if let end = timer.end {
                 TimelineView(.periodic(from: .now, by: 0.25)) { ctx in
-                    Text(Fmt.clock(end.timeIntervalSince(ctx.date))).font(Theme.heading(.largeTitle)).monospacedDigit()
+                    let left = end.timeIntervalSince(ctx.date)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(Fmt.clock(left)).font(Theme.heading(.largeTitle)).monospacedDigit()
+                        ProgressView(value: max(0, min(1, 1 - left / max(timer.total, 1)))).tint(Theme.accent)
+                    }
                 }
                 .task(id: end) {
                     try? await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow)))
                     if !Task.isCancelled { timer.expire(end) }
                 }
             } else if timer.finished {
-                Label("Los", systemImage: "bell.fill").font(Theme.heading(.title2)).foregroundStyle(Theme.accent)
+                Label("Pause vorbei – los!", systemImage: "bell.fill").font(Theme.heading(.title2)).foregroundStyle(Theme.accent)
             } else {
-                Text("–:––").font(Theme.heading(.largeTitle)).foregroundStyle(Theme.muted)
+                Text("Keine Pause aktiv").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 8) {
+                RestButton("−0:15") { timer.adjust(-15) }.disabled(!timer.isRunning)
+                RestButton("+0:15") { timer.adjust(15) }.disabled(!timer.isRunning)
+                RestButton("1:00") { timer.start(60, next: next) }
+                RestButton("2:00") { timer.start(120, next: next) }
+            }
+            .frame(maxWidth: .infinity)
+            if let next, timer.isRunning {
+                Text("Als Nächstes: \(next)").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted).lineLimit(1)
             }
         }
-        .frame(minWidth: 96)
-        .padding(.vertical, 8).padding(.horizontal, 6)
-        .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(timer.finished ? Theme.accent : Theme.line, lineWidth: timer.finished ? 2 : 1))
         .sensoryFeedback(.success, trigger: timer.finished) { _, new in new }
-        .accessibilityElement(children: .combine)
     }
 }
 
