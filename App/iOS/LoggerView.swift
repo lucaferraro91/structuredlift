@@ -16,6 +16,7 @@ struct ExerciseLogger: View {
     @State private var last: LastLog?
     @State private var picking = false
     @State private var confirmFinish = false
+    @State private var planDone = false   // letzter geplanter Satz geloggt → fragen: beenden oder weiter
     @State private var confirmDiscard = false
     @State private var renaming = false
     @State private var newName = ""
@@ -77,6 +78,15 @@ struct ExerciseLogger: View {
             } message: {
                 if w.doneCount > 0 && w.doneCount < w.setCount { Text("Offene Sätze werden nicht gespeichert.") }
             }
+            .alert("Geplantes Training erledigt", isPresented: $planDone) {
+                Button(store.strava.isConnected && store.strava.autoUpload ? "Beenden und zu Strava hochladen" : "Training beenden") {
+                    Task {
+                        store.lastSaved = await store.finishActive()
+                        store.trainingPath = []
+                    }
+                }
+                Button("Weiter trainieren", role: .cancel) {}
+            } message: { Text("Alle geplanten Sätze sind geloggt. Extra-Sätze und weitere Übungen gehen trotzdem.") }
             .confirmationDialog("Training verwerfen?", isPresented: $confirmDiscard, titleVisibility: .visible) {
                 Button("Verwerfen", role: .destructive) { store.discardActive(); store.trainingPath = [] }
                 Button("Abbrechen", role: .cancel) {}
@@ -251,6 +261,8 @@ struct ExerciseLogger: View {
         last = LastLog(entryID: e.id, setID: setID, text: text, record: record)
         // Vorgabe erfüllt → gleich zur nächsten offenen Übung
         if e.plannedCount > 0 && e.isComplete, let next = a.nextEntry(after: e.id) { select(next.id) }
+        // Das war der letzte geplante Satz des ganzen Trainings → fragen, ob Schluss ist
+        if target?.isPlanned == true && a.setCount > 0 && a.nextOpen == nil { planDone = true }
     }
 
     /// «+2» Wdh. über der Vorgabe (bzw. «−1»), Gewicht abweichend: «+5 kg».
