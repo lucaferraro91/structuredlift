@@ -106,9 +106,40 @@ struct WorkoutDetail: View {
                     }
                 } header: { Hdr(ex?.name ?? "Übung") }
             }
+            StravaSection(store: store, workout: workout)
         }
         .navigationTitle(workout.name.isEmpty ? "Training" : workout.name)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Strava-Status eines Trainings: hochgeladen (mit Link), wird hochgeladen, Fehler oder «Hochladen».
+struct StravaSection: View {
+    let store: LiftStore
+    let workout: Workout
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let s = store.strava
+        if s.isConnected || s.uploaded[workout.id] != nil {
+            Section {
+                if let id = s.uploaded[workout.id] {
+                    Button { openURL(StravaAuth.activityURL(id)) } label: {
+                        Label("Auf Strava ansehen", systemImage: "checkmark.circle.fill")
+                    }
+                    Text("Hochgeladen als Krafttraining. Die Sätze stehen in der Beschreibung.").font(Theme.text(.footnote)).foregroundStyle(Theme.muted)
+                } else if s.busy {
+                    HStack(spacing: 10) { ProgressView(); Text("Wird zu Strava hochgeladen …") }
+                } else {
+                    if let e = s.errors[workout.id] {
+                        Label(e, systemImage: "exclamationmark.triangle").font(Theme.text(.subheadline))
+                    }
+                    Button { Task { await store.uploadToStrava(workout) } } label: {
+                        Label(s.errors[workout.id] == nil ? "Zu Strava hochladen" : "Nochmals versuchen", systemImage: "arrow.up.circle")
+                    }
+                }
+            } header: { Hdr("Strava") }
+        }
     }
 }
 

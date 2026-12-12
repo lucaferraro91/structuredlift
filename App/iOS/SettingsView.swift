@@ -1,4 +1,5 @@
 // Einstellungen: Einheit, Pause, Import und Export der Trainings (CSV), Über die App.
+import AuthenticationServices
 import SwiftUI
 import UniformTypeIdentifiers
 import StructuredliftCore
@@ -10,6 +11,30 @@ struct SettingsView: View {
     @State private var pendingText: String?
     @State private var askReplace = false
     @State private var exportURL: URL?
+    @State private var stravaError: String?
+    @State private var confirmDisconnect = false
+    @Environment(\.webAuthenticationSession) private var webAuth
+
+    /// Strava-Anmeldung im Web-Fenster; Rückleitung auf structuredlift://structuredride.com/strava.
+    private func connectStrava() async {
+        stravaError = nil
+        let state = UUID().uuidString
+        do {
+            let callback = try await webAuth.authenticate(using: StravaAuth.authorizeURL(state: state),
+                                                          callbackURLScheme: StravaAuth.callbackScheme,
+                                                          preferredBrowserSession: .shared)
+            let code = try StravaAuth.code(from: callback, state: state)
+            try await store.strava.connect(code: code)
+        } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
+            return
+        } catch StravaAuth.CallbackError.missingScope {
+            stravaError = "Bitte beim Verbinden «Aktivitäten hochladen» erlauben."
+        } catch StravaAuth.CallbackError.denied {
+            stravaError = "Strava-Zugriff wurde abgelehnt."
+        } catch {
+            stravaError = error.localizedDescription
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -28,6 +53,27 @@ struct SettingsView: View {
                 } header: { Hdr("Training") } footer: {
                     Text("Startet nach jedem abgehakten Satz. Im Training lässt sie sich um 15 s verlängern oder verkürzen.")
                 }
+                Section {
+                    if let t = store.strava.token {
+                        LabeledContent("Verbunden", value: t.athleteName ?? "Strava")
+                        Toggle("Nach dem Speichern hochladen", isOn: Bindable(store.strava).autoUpload)
+                        Button("Strava trennen", role: .destructive) { confirmDisconnect = true }
+                    } else {
+                        Button { Task { await connectStrava() } } label: {
+                            HStack {
+                                Label("Mit Strava verbinden", systemImage: "link")
+                                if store.strava.busy { Spacer(); ProgressView() }
+                            }
+                        }
+                        .disabled(store.strava.busy)
+                    }
+                    if let e = stravaError { Label(e, systemImage: "exclamationmark.triangle").font(Theme.text(.subheadline)) }
+                } header: { Hdr("Strava") } footer: {
+                    Text("Trainings erscheinen auf Strava als Krafttraining mit Dauer; die Sätze stehen in der Beschreibung (mehr erlaubt Strava nicht). Die Verbindung bleibt nur auf diesem iPhone.")
+                }
+                .confirmationDialog("Verbindung zu Strava trennen?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
+                    Button("Trennen", role: .destructive) { Task { await store.strava.disconnect() } }
+                } message: { Text("Bereits hochgeladene Aktivitäten bleiben auf Strava.") }
                 if store.health.isAvailable {
                     Section {
                         Toggle("Apple Watch mitstarten", isOn: Bindable(store.health).useWatch)

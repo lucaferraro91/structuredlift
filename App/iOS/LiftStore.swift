@@ -30,6 +30,8 @@ final class LiftStore {
     let rest = RestTimer()
     /// Apple Watch + Health (Puls live, Workout speichern).
     let health = HealthBridge()
+    /// Strava-Verbindung und Uploads.
+    let strava = StravaClient()
     /// Navigation im Tab «Training» (Ordner → Plan → Training → Übung).
     var trainingPath: [TrainingRoute] = []
     /// Eben gespeichertes Training (Zusammenfassung anzeigen).
@@ -245,7 +247,15 @@ final class LiftStore {
         l.workouts.append(w)
         apply(l)
         await save()
+        if strava.isConnected && strava.autoUpload { Task { await uploadToStrava(w) } }
         return w
+    }
+
+    /// Training zu Strava hochladen; Fehler stehen danach bei diesem Training.
+    func uploadToStrava(_ w: Workout) async {
+        strava.errors[w.id] = nil
+        do { try await strava.upload(w, log: log, unit: unit) }
+        catch { strava.errors[w.id] = error.localizedDescription }
     }
 
     func discardActive() {

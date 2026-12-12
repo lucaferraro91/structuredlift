@@ -216,3 +216,24 @@ func realExportImports() throws {
     }
     #expect(WatchMessage.decode(Data("x".utf8)) == nil)
 }
+
+@Test func stravaAuthCallbackAndToken() throws {
+    let ok = URL(string: "structuredlift://structuredride.com/strava?state=abc&code=f00d1234&scope=read,activity:write")!
+    #expect(try StravaAuth.code(from: ok, state: "abc") == "f00d1234")
+    #expect(throws: StravaAuth.CallbackError.wrongState) { try StravaAuth.code(from: ok, state: "xyz") }
+    let noScope = URL(string: "structuredlift://structuredride.com/strava?state=abc&code=f00d&scope=read")!
+    #expect(throws: StravaAuth.CallbackError.missingScope) { try StravaAuth.code(from: noScope, state: "abc") }
+    let denied = URL(string: "structuredlift://structuredride.com/strava?state=abc&error=access_denied")!
+    #expect(throws: StravaAuth.CallbackError.denied) { try StravaAuth.code(from: denied, state: "abc") }
+    let auth = StravaAuth.authorizeURL(state: "abc").absoluteString
+    #expect(auth.contains("client_id=296486") && auth.contains("scope=activity:write") && auth.contains("redirect_uri=structuredlift://structuredride.com/strava"))
+
+    let json = #"{"token_type":"Bearer","access_token":"a1","refresh_token":"r1","expires_at":1800000000,"athlete":{"firstname":"Luca","lastname":"F"}}"#
+    let t = try JSONDecoder().decode(StravaToken.self, from: Data(json.utf8))
+    #expect(t.athleteName == "Luca F" && t.accessToken == "a1" && !t.isExpired(at: Date(timeIntervalSince1970: 1_700_000_000)))
+    #expect(t.isExpired(at: Date(timeIntervalSince1970: 1_799_999_990)))
+    let back = try JSONDecoder().decode(StravaToken.self, from: JSONEncoder().encode(t))
+    #expect(back == t)
+    let refreshed = try JSONDecoder().decode(StravaToken.self, from: Data(#"{"access_token":"a2","refresh_token":"r2","expires_at":1800009999}"#.utf8))
+    #expect(refreshed.keepingName(of: t).athleteName == "Luca F")
+}
