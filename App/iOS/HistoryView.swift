@@ -160,7 +160,9 @@ struct StravaSection: View {
                     Button { openURL(StravaAuth.activityURL(id)) } label: {
                         Label("Auf Strava ansehen", systemImage: "checkmark.circle.fill")
                     }
-                    Text("Hochgeladen als Krafttraining. Die Sätze stehen in der Beschreibung.").font(Theme.text(.footnote)).foregroundStyle(Theme.muted)
+                    Text("Hochgeladen als Krafttraining – mit Pulsverlauf, wenn die Watch dabei war. Die Sätze stehen in der Beschreibung.").font(Theme.text(.footnote)).foregroundStyle(Theme.muted)
+                } else if s.preparing.contains(workout.id) {
+                    HStack(spacing: 10) { ProgressView(); Text(s.busy ? "Wird zu Strava hochgeladen …" : "Puls von der Watch wird geholt …") }
                 } else if s.busy {
                     HStack(spacing: 10) { ProgressView(); Text("Wird zu Strava hochgeladen …") }
                 } else {

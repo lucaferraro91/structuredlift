@@ -15,6 +15,8 @@ final class HealthBridge {
     /// Die Watch zeichnet gerade auf (gespiegelte Session läuft).
     private(set) var watchConnected = false
     private(set) var lastError: String?
+    /// Im laufenden Training war eine Watch verbunden (dann liegt danach ein Pulsverlauf in Health).
+    private(set) var hadWatch = false
 
     /// Einstellung: beim Trainingsstart die Watch mitstarten.
     var useWatch: Bool {
@@ -57,6 +59,7 @@ final class HealthBridge {
     /// Training gestartet: Watch-App mit einem Krafttraining öffnen.
     func startWorkout(_ state: WatchState) {
         guard useWatch, isAvailable else { return }
+        hadWatch = false
         pending = .state(state)
         Task {
             guard await authorize() else { return }
@@ -101,6 +104,7 @@ final class HealthBridge {
         session = s
         s.delegate = delegate
         watchConnected = true
+        hadWatch = true
         guard let p = pending else { return }
         switch p {
         case .finish, .discard: end(p)
@@ -112,6 +116,22 @@ final class HealthBridge {
     fileprivate func disconnected() {
         watchConnected = false
         heartRate = nil
+    }
+
+    /// Pulswerte und aktive Energie eines Zeitraums aus Apple Health (von der Watch gespeichert).
+    func vitals(from start: Date, to end: Date) async -> (heartRate: [StravaFile.HeartRate], kcal: Double?) {
+        guard isAvailable else { return ([], nil) }
+        let range = HKQuery.predicateForSamples(withStart: start, end: end)
+        let hrQuery = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: range)],
+                                              sortDescriptors: [SortDescriptor(\.startDate)])
+        let unit = HKUnit.count().unitDivided(by: .minute())
+        let hr = ((try? await hrQuery.result(for: store)) ?? []).map {
+            StravaFile.HeartRate(date: $0.startDate, bpm: Int($0.quantity.doubleValue(for: unit).rounded()))
+        }
+        let kcalQuery = HKStatisticsQueryDescriptor(predicate: .quantitySample(type: HKQuantityType(.activeEnergyBurned), predicate: range),
+                                                    options: .cumulativeSum)
+        let kcal = (try? await kcalQuery.result(for: store))??.sumQuantity()?.doubleValue(for: .kilocalorie())
+        return (hr, kcal)
     }
 
     fileprivate func ended() {

@@ -242,19 +242,33 @@ final class LiftStore {
         rest.stop()
         active = nil
         guard let w = a.finished(end: .now) else { health.discard(); return nil }
+        let withWatch = health.hadWatch
         health.finish()
         var l = log
         l.workouts.append(w)
         apply(l)
         await save()
-        if strava.isConnected && strava.autoUpload { Task { await uploadToStrava(w) } }
+        if strava.isConnected && strava.autoUpload { Task { await uploadToStrava(w, waitForWatch: withWatch) } }
         return w
     }
 
-    /// Training zu Strava hochladen; Fehler stehen danach bei diesem Training.
-    func uploadToStrava(_ w: Workout) async {
+    /// Training zu Strava hochladen, mit Pulsverlauf aus Apple Health, wenn vorhanden.
+    /// Direkt nach dem Training kommt der Puls erst mit etwas Verzögerung von der Watch aufs iPhone:
+    /// `waitForWatch` wartet bis gut eine Minute darauf. Fehler stehen danach bei diesem Training.
+    func uploadToStrava(_ w: Workout, waitForWatch: Bool = false) async {
         strava.errors[w.id] = nil
-        do { try await strava.upload(w, log: log, unit: unit) }
+        strava.preparing.insert(w.id)
+        defer { strava.preparing.remove(w.id) }
+        var v = await health.vitals(from: w.start, to: w.end)
+        var tries = 0
+        while waitForWatch && v.heartRate.count < 10 && tries < 7 {
+            try? await Task.sleep(for: .seconds(10))
+            v = await health.vitals(from: w.start, to: w.end)
+            tries += 1
+        }
+        // Erst ab 10 Werten ist es ein Pulsverlauf (sonst nur vereinzelte Messungen im Hintergrund)
+        let hr = v.heartRate.count >= 10 ? v.heartRate : []
+        do { try await strava.upload(w, log: log, unit: unit, heartRate: hr, kcal: hr.isEmpty ? nil : v.kcal) }
         catch { strava.errors[w.id] = error.localizedDescription }
     }
 

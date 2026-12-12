@@ -14,6 +14,8 @@ final class StravaClient {
     private(set) var uploaded: [UUID: Int] = [:]
     /// Letzter Fehler je Training (für die Anzeige im Training).
     var errors: [UUID: String] = [:]
+    /// Trainings, für die gerade auf den Puls von der Watch gewartet wird.
+    var preparing: Set<UUID> = []
     /// Nach «Training speichern» automatisch hochladen.
     var autoUpload: Bool {
         didSet { UserDefaults.standard.set(autoUpload, forKey: "stravaAuto") }
@@ -63,11 +65,21 @@ final class StravaClient {
 
     // MARK: Hochladen
 
-    /// Training als Aktivität «Krafttraining» anlegen; gibt die Strava-ID zurück.
+    /// Training hochladen; gibt die Strava-ID zurück. Mit Pulsverlauf als Datei (TCX), sonst als
+    /// manuelle Aktivität. Sportart ist in beiden Fällen Krafttraining, die Sätze stehen in der Beschreibung.
     @discardableResult
-    func upload(_ w: Workout, log: TrainingLog, unit: WeightUnit) async throws -> Int {
+    func upload(_ w: Workout, log: TrainingLog, unit: WeightUnit,
+                heartRate: [StravaFile.HeartRate] = [], kcal: Double? = nil) async throws -> Int {
         busy = true
         defer { busy = false }
+        let id = heartRate.isEmpty ? try await uploadManual(w, log: log, unit: unit)
+                                   : try await uploadFile(w, log: log, unit: unit, heartRate: heartRate, kcal: kcal)
+        uploaded[w.id] = id
+        if let d = try? JSONEncoder().encode(uploaded) { UserDefaults.standard.set(d, forKey: "stravaUploads") }
+        return id
+    }
+
+    private func uploadManual(_ w: Workout, log: TrainingLog, unit: WeightUnit) async throws -> Int {
         let body = StravaActivity.formBody(StravaActivity.formFields(w, in: log, unit: unit))
         var (status, data) = try await post(body: body, token: try await validToken())
         if status == 401 {   // abgelaufen oder widerrufen: einmal erneuern und nochmals
@@ -76,9 +88,52 @@ final class StravaClient {
         }
         guard (200..<300).contains(status) else { throw Failure.server(status, Self.message(data)) }
         guard let id = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["id"] as? Int else { throw Failure.badResponse }
-        uploaded[w.id] = id
-        if let d = try? JSONEncoder().encode(uploaded) { UserDefaults.standard.set(d, forKey: "stravaUploads") }
         return id
+    }
+
+    /// Datei hochladen, warten bis Strava sie verarbeitet hat, dann Sportart auf Krafttraining setzen.
+    private func uploadFile(_ w: Workout, log: TrainingLog, unit: WeightUnit,
+                            heartRate: [StravaFile.HeartRate], kcal: Double?) async throws -> Int {
+        let file = StravaFile.tcx(w, heartRate: heartRate, kcal: kcal)
+        let boundary = "structuredlift-\(UUID().uuidString)"
+        let body = StravaFile.multipart(fields: StravaFile.uploadFields(w, in: log, unit: unit), file: file,
+                                        filename: "structuredlift.tcx", boundary: boundary)
+        func send(_ t: StravaToken) async throws -> (Int, Data) {
+            var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/uploads")!)
+            r.httpMethod = "POST"
+            r.setValue("Bearer \(t.accessToken)", forHTTPHeaderField: "Authorization")
+            r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            r.httpBody = body
+            let (data, resp) = try await URLSession.shared.data(for: r)
+            return ((resp as? HTTPURLResponse)?.statusCode ?? 0, data)
+        }
+        var token = try await validToken()
+        var (status, data) = try await send(token)
+        if status == 401 { token = try await refresh(force: true); (status, data) = try await send(token) }
+        guard (200..<300).contains(status) else { throw Failure.server(status, Self.message(data)) }
+        guard var up = try? JSONDecoder().decode(StravaFile.UploadStatus.self, from: data) else { throw Failure.badResponse }
+
+        // Strava verarbeitet die Datei im Hintergrund: bis ~40 s nachfragen
+        var tries = 0
+        while up.activityID == nil && up.error == nil && tries < 20 {
+            try await Task.sleep(for: .seconds(2))
+            var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/uploads/\(up.id)")!)
+            r.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
+            let (d, _) = try await URLSession.shared.data(for: r)
+            if let s = try? JSONDecoder().decode(StravaFile.UploadStatus.self, from: d) { up = s }
+            tries += 1
+        }
+        guard let activity = up.activityID ?? up.duplicateOf else {
+            throw Failure.server(0, up.error ?? "Strava hat die Datei noch nicht verarbeitet – später nochmals versuchen.")
+        }
+        // Sportart (aus der Datei «Workout») auf Krafttraining setzen; Fehler hier sind nicht schlimm
+        var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/activities/\(activity)")!)
+        r.httpMethod = "PUT"
+        r.setValue("Bearer \(token.accessToken)", forHTTPHeaderField: "Authorization")
+        r.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        r.httpBody = Data(StravaActivity.formBody([("sport_type", "WeightTraining")]).utf8)
+        _ = try? await URLSession.shared.data(for: r)
+        return activity
     }
 
     private func post(body: String, token: StravaToken) async throws -> (Int, Data) {

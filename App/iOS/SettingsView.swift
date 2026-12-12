@@ -69,7 +69,7 @@ struct SettingsView: View {
                     }
                     if let e = stravaError { Label(e, systemImage: "exclamationmark.triangle").font(Theme.text(.subheadline)) }
                 } header: { Hdr("Strava") } footer: {
-                    Text("Trainings erscheinen auf Strava als Krafttraining mit Dauer; die Sätze stehen in der Beschreibung (mehr erlaubt Strava nicht). Die Verbindung bleibt nur auf diesem iPhone.")
+                    Text("Trainings erscheinen auf Strava als Krafttraining mit Dauer und – wenn die Watch dabei war – mit Pulsverlauf aus Apple Health. Die Sätze stehen in der Beschreibung. Damit nichts doppelt erscheint: in der Strava-App das Hochladen aus Health ausschalten. Die Verbindung bleibt nur auf diesem iPhone.")
                 }
                 .confirmationDialog("Verbindung zu Strava trennen?", isPresented: $confirmDisconnect, titleVisibility: .visible) {
                     Button("Trennen", role: .destructive) { Task { await store.strava.disconnect() } }

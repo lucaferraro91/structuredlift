@@ -241,3 +241,39 @@ func realExportImports() throws {
     let refreshed = try JSONDecoder().decode(StravaToken.self, from: Data(#"{"access_token":"a2","refresh_token":"r2","expires_at":1800009999}"#.utf8))
     #expect(refreshed.keepingName(of: t).athleteName == "Luca F")
 }
+
+@Test func stravaTcxAndUpload() throws {
+    let ex = UUID()
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let w = Workout(name: "531 <Deadlift>", start: start, end: start.addingTimeInterval(1800),
+                    sets: [LoggedSet(exerciseID: ex, date: start.addingTimeInterval(60), reps: 5, weightKg: 100)])
+    let hr = [StravaFile.HeartRate(date: start.addingTimeInterval(600), bpm: 120),
+              StravaFile.HeartRate(date: start.addingTimeInterval(60), bpm: 90),
+              StravaFile.HeartRate(date: start.addingTimeInterval(-60), bpm: 200)]   // vor dem Start: weg
+    let x = String(decoding: StravaFile.tcx(w, heartRate: hr, kcal: 150.4, notes: "A & B"), as: UTF8.self)
+    #expect(x.contains("<Id>2027-01-15T08:00:00Z</Id>"))
+    #expect(x.contains("<TotalTimeSeconds>1800</TotalTimeSeconds>") && x.contains("<Calories>150</Calories>"))
+    #expect(x.contains("<AverageHeartRateBpm><Value>105</Value>") && x.contains("<MaximumHeartRateBpm><Value>120</Value>"))
+    #expect(!x.contains("<Value>200</Value>"))
+    // Start, 90, 120, Ende – sortiert
+    let times = x.components(separatedBy: "<Trackpoint><Time>").dropFirst().map { String($0.prefix(20)) }
+    #expect(times == ["2027-01-15T08:00:00Z", "2027-01-15T08:01:00Z", "2027-01-15T08:10:00Z", "2027-01-15T08:30:00Z"])
+    #expect(x.contains("<Notes>A &amp; B</Notes>"))
+    let xml = try XMLDocumentCheck.parse(x)
+    #expect(xml)
+
+    let body = String(decoding: StravaFile.multipart(fields: [("data_type", "tcx"), ("name", "N")], file: Data("<x/>".utf8),
+                                                     filename: "a.tcx", boundary: "BB"), as: UTF8.self)
+    #expect(body.hasPrefix("--BB\r\nContent-Disposition: form-data; name=\"data_type\"\r\n\r\ntcx\r\n"))
+    #expect(body.contains("name=\"file\"; filename=\"a.tcx\"") && body.hasSuffix("<x/>\r\n--BB--\r\n"))
+
+    let dup = try JSONDecoder().decode(StravaFile.UploadStatus.self, from: Data(#"{"id":9,"status":"There was an error processing your activity.","error":"a.tcx duplicate of <a href='/activities/12345' target='_blank'>Ride</a>","activity_id":null}"#.utf8))
+    #expect(dup.duplicateOf == 12345 && dup.activityID == nil)
+    let ok = try JSONDecoder().decode(StravaFile.UploadStatus.self, from: Data(#"{"id":9,"status":"Your activity is ready.","error":null,"activity_id":777}"#.utf8))
+    #expect(ok.activityID == 777 && ok.duplicateOf == nil)
+}
+
+/// Prüft nur, dass das XML wohlgeformt ist (XMLParser gibt es auf allen Plattformen).
+enum XMLDocumentCheck {
+    static func parse(_ s: String) throws -> Bool { XMLParser(data: Data(s.utf8)).parse() }
+}
