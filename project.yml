@@ -51,8 +51,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UIAppFonts: [barlow-400.ttf, barlow-500.ttf, barlow-600.ttf, barlow-700.ttf, barlowcond-600.ttf, barlowcond-700.ttf]
-        # Gespiegelte Watch-Session (Puls, Beenden) auch bei gesperrtem iPhone weiterführen
-        UIBackgroundModes: [workout-processing]
         # Nur Standard-Verschlüsselung (HTTPS) – spart die Exportfrage bei jedem TestFlight-Upload
         ITSAppUsesNonExemptEncryption: false
   StructuredliftWatch:
