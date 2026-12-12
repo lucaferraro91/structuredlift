@@ -292,39 +292,104 @@ struct ExerciseLogger: View {
     }
 }
 
-/// Titel der Übungsansicht als Menü: alle Übungen des Trainings mit Status – antippen wechselt.
+/// Titel der Übungsansicht: antippen öffnet die Liste aller Übungen des Trainings.
 struct EntryMenu: View {
     let store: LiftStore
     let workout: ActiveWorkout
     let current: ActiveWorkout.Entry
     let select: (UUID) -> Void
+    @State private var open = false
 
     var body: some View {
-        Menu {
-            ForEach(workout.entries) { e in
-                Button { select(e.id) } label: {
-                    Label { Text(title(e) + " – " + status(e)); if let p = e.item?.prescription { Text(p) } }
-                        icon: { Image(systemName: e.id == current.id ? "arrow.right" : icon(e)) }
-                }
-            }
-        } label: {
+        Button { open = true } label: {
             HStack(spacing: 6) {
-                Text(title(current)).font(Theme.heading(.title3)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
+                Text(EntryList.title(current, store)).font(Theme.heading(.title3)).foregroundStyle(Theme.text).lineLimit(1).minimumScaleFactor(0.7)
                 Image(systemName: "chevron.down.circle.fill").font(.title3).foregroundStyle(Theme.accent)
             }
         }
-        .accessibilityLabel("\(title(current)), andere Übung wählen")
+        .accessibilityLabel("\(EntryList.title(current, store)), andere Übung wählen")
+        .sheet(isPresented: $open) {
+            EntryList(store: store, currentID: current.id) { id in open = false; select(id) }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+                .presentationBackground(Theme.bg)
+        }
     }
+}
 
-    private func title(_ e: ActiveWorkout.Entry) -> String {
+/// Alle Übungen des laufenden Trainings: Status (Symbol + Text), Vorgabe mit Gewicht, Fortschritt.
+/// Antippen wechselt, nach links wischen überspringt bzw. holt zurück.
+struct EntryList: View {
+    let store: LiftStore
+    let currentID: UUID
+    let select: (UUID) -> Void
+
+    static func title(_ e: ActiveWorkout.Entry, _ store: LiftStore) -> String {
         (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? "Übung")
     }
-    private func status(_ e: ActiveWorkout.Entry) -> String {
-        e.skipped ? "übersprungen" : e.isComplete ? (e.plannedCount > 0 ? "erledigt" : "\(e.doneCount) Sätze")
-            : e.doneCount > 0 ? "\(e.doneCount) von \(e.plannedCount)" : "offen"
+
+    var body: some View {
+        NavigationStack {
+            if let w = store.active {
+                let next = w.nextOpen?.entry.id
+                WebList {
+                    Section {
+                        ForEach(w.entries) { e in
+                            Button { select(e.id) } label: { row(e, isNext: e.id == next) }
+                                .foregroundStyle(Theme.text)
+                                .listRowBackground(e.id == currentID ? Theme.panel2 : Theme.panel)
+                                .swipeActions(edge: .trailing) {
+                                    Button { setSkipped(e.id, !e.skipped) } label: {
+                                        e.skipped ? Label("Zurückholen", systemImage: "arrow.uturn.backward") : Label("Überspringen", systemImage: "forward.end")
+                                    }
+                                    .tint(Theme.accent)
+                                }
+                        }
+                    } footer: { Text("\(w.doneCount) von \(w.setCount) Sätzen · nach links wischen: überspringen") }
+                }
+                .navigationTitle(w.name)
+                .navigationBarTitleDisplayMode(.inline)
+            }
+        }
     }
-    private func icon(_ e: ActiveWorkout.Entry) -> String {
-        e.skipped ? "forward.end" : e.isComplete ? "checkmark.circle.fill" : e.doneCount > 0 ? "circle.lefthalf.filled" : "circle"
+
+    private func row(_ e: ActiveWorkout.Entry, isNext: Bool) -> some View {
+        let (icon, status): (String, String) =
+            e.skipped ? ("forward.end", "übersprungen")
+            : e.isComplete ? ("checkmark.circle.fill", e.plannedCount > 0 ? "erledigt" : "\(e.doneCount) \(e.doneCount == 1 ? "Satz" : "Sätze")")
+            : e.doneCount > 0 ? ("circle.lefthalf.filled", "\(e.doneCount) von \(e.plannedCount) Sätzen")
+            : isNext ? ("play.circle.fill", "als Nächstes") : ("circle", "offen")
+        return HStack(spacing: 12) {
+            Image(systemName: e.id == currentID ? "arrow.right.circle.fill" : icon)
+                .font(.title2)
+                .foregroundStyle(e.skipped ? Theme.muted : (e.isComplete || isNext || e.id == currentID ? Theme.accent : Theme.muted))
+                .frame(width: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(Self.title(e, store)).font(Theme.heading(.title3))
+                    .strikethrough(e.skipped).foregroundStyle(e.skipped ? Theme.muted : Theme.text)
+                if let p = prescription(e) {
+                    Text(p).font(Theme.text(.body, .medium)).foregroundStyle(Theme.text).monospacedDigit()
+                }
+                Text((e.id == currentID ? "jetzt offen · " : "") + status).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
+    }
+
+    /// «3 × 5 @ 70 % · 97.5 kg» bzw. «3 × 8 · 20 kg»; ohne Plan: nichts.
+    private func prescription(_ e: ActiveWorkout.Entry) -> String? {
+        guard let item = e.item else { return nil }
+        var s = item.prescription
+        if let w = e.sets.first(where: \.isPlanned)?.targetWeightKg, w > 0 { s += " · " + Fmt.weight(w, store.unit) }
+        return s
+    }
+
+    private func setSkipped(_ id: UUID, _ on: Bool) {
+        guard let i = store.active?.entries.firstIndex(where: { $0.id == id }) else { return }
+        store.active?.entries[i].skipped = on
     }
 }
 
