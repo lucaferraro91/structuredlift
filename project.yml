@@ -86,3 +86,10 @@ schemes:
     test:
       targets:
         - package: StructuredliftCore/StructuredliftCoreTests
+  StructuredliftWatch:
+    # Nur die Watch-App – zum direkten Aufspielen auf die Watch (Ziel «Apple Watch von …» wählen).
+    build:
+      targets:
+        StructuredliftWatch: all
+    run:
+      config: Debug
