@@ -88,9 +88,16 @@ final class HealthBridge {
         pending = nil
         let data = m.encoded()
         Task {
-            try? await s.sendToRemoteWorkoutSession(data: data)
-            try? await Task.sleep(for: .seconds(1))
-            if s.state != .ended { s.end() }
+            if case .finish = m {
+                // Speichern: Nachricht und Session-Ende gleichzeitig – die Watch reagiert auf das, was zuerst ankommt
+                Task { try? await s.sendToRemoteWorkoutSession(data: data) }
+                if s.state != .ended { s.end() }
+            } else {
+                // Verwerfen: die Nachricht muss vor dem Ende ankommen, sonst speichert die Watch
+                try? await s.sendToRemoteWorkoutSession(data: data)
+                try? await Task.sleep(for: .seconds(1))
+                if s.state != .ended { s.end() }
+            }
         }
     }
 

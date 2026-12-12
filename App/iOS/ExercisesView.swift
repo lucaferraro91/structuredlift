@@ -135,6 +135,8 @@ struct ExerciseProgress: View {
     var height: CGFloat = 200
     /// Kompakt (im Training): Zeitraum als Menü neben dem Blättern statt eigener Zeile.
     var compact = false
+    /// Im Training: Puls von der Watch in der Zeile oben (nur kompakt).
+    var health: HealthBridge? = nil
     enum Metric: String, CaseIterable, Identifiable { case max = "Max", oneRM = "1RM", volume = "Volumen", reps = "Wdh."; var id: Self { self } }
     enum Span: String, CaseIterable, Identifiable {
         case m3 = "3 M", m6 = "6 M", year = "1 J", three = "3 J", all = "Alles"
@@ -166,6 +168,9 @@ struct ExerciseProgress: View {
                             .accessibilityLabel("Späterer Zeitraum")
                     }
                     Spacer()
+                    if let h = health, h.watchConnected || h.heartRate != nil {
+                        HeartBadge(health: h).padding(.trailing, 10)
+                    }
                     Menu {
                         Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
                     } label: {
@@ -330,6 +335,8 @@ struct ProgressChart: View {
     /// Fester Zeitraum der x-Achse (beim Blättern), sonst automatisch.
     var domain: Range<Date>? = nil
     var height: CGFloat = 200
+    /// Angetippter Punkt (Datum); nochmals antippen oder daneben blendet aus.
+    @State private var selected: Date?
     private func v(_ p: Point) -> Double { isWeight ? unit.fromKg(p.kg) : p.kg }
     /// Kurze Zeiträume: «12. Sep.», sonst «Sep. 25».
     private func axisDate(_ d: Date) -> String {
@@ -338,8 +345,24 @@ struct ProgressChart: View {
         return d.formatted(f.locale(Locale(identifier: "de_CH")))
     }
 
+    private func valueText(_ p: Point) -> String {
+        isWeight ? "\(Fmt.num(unit.fromKg(p.kg))) \(unit.rawValue)" : Fmt.num(p.kg, digits: 0)
+    }
+
+    /// Datum zum angetippten Punkt: Monatswerte (1. des Monats, mehrere Jahre) nur mit Monat.
+    private func pointDate(_ d: Date) -> String {
+        let monthly = points.count > 1 && points.allSatisfy { Calendar.current.component(.day, from: $0.date) == 1 }
+        let f: Date.FormatStyle = monthly ? .dateTime.month(.abbreviated).year() : .dateTime.day().month(.abbreviated).year()
+        return d.formatted(f.locale(Locale(identifier: "de_CH")))
+    }
+
+    private func nearest(to d: Date) -> Point? {
+        points.min { abs($0.date.timeIntervalSince(d)) < abs($1.date.timeIntervalSince(d)) }
+    }
+
     var body: some View {
         let best = points.max { $0.kg < $1.kg }
+        let sel = selected.flatMap { s in points.first { $0.date == s } }
         if points.isEmpty || (points.count < 2 && domain == nil) {
             Text(points.isEmpty ? "Keine Trainings in diesem Zeitraum." : "Zu wenige Trainings im Zeitraum für ein Diagramm.").font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
         } else {
@@ -353,7 +376,23 @@ struct ProgressChart: View {
                             .foregroundStyle(Theme.accent).symbolSize(16)
                     }
                 }
-                if let best {
+                if let sel {
+                    RuleMark(x: .value("Datum", sel.date)).foregroundStyle(Theme.muted.opacity(0.6))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    PointMark(x: .value("Datum", sel.date), y: .value(label, v(sel)))
+                        .foregroundStyle(Theme.text).symbolSize(70)
+                        .annotation(position: .top, alignment: .center, spacing: 6,
+                                    overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
+                            VStack(spacing: 0) {
+                                Text(valueText(sel)).font(Theme.heading(.subheadline)).monospacedDigit()
+                                Text(pointDate(sel.date)).font(Theme.text(.caption2)).foregroundStyle(Theme.muted)
+                            }
+                            .foregroundStyle(Theme.text)
+                            .padding(.horizontal, 7).padding(.vertical, 3)
+                            .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 6))
+                        }
+                }
+                if let best, sel == nil || sel!.date != best.date {
                     PointMark(x: .value("Datum", best.date), y: .value(label, v(best)))
                         .foregroundStyle(Theme.text).symbolSize(60)
                         .annotation(position: .top, alignment: .center) {
@@ -380,6 +419,19 @@ struct ProgressChart: View {
                     AxisValueLabel { if let d = v.as(Date.self) { Text(axisDate(d)).font(Theme.text(.caption2)) } }
                 }
             }
+            .chartOverlay { proxy in
+                GeometryReader { geo in
+                    Rectangle().fill(.clear).contentShape(Rectangle())
+                        .onTapGesture { loc in
+                            guard let plot = proxy.plotFrame else { return }
+                            let x = loc.x - geo[plot].origin.x
+                            guard let d: Date = proxy.value(atX: x), let p = nearest(to: d) else { return }
+                            selected = selected == p.date ? nil : p.date
+                        }
+                }
+            }
+            .onChange(of: points.map(\.date)) { selected = nil }
+            .sensoryFeedback(.selection, trigger: selected)
             .frame(height: height)
             .padding(.top, 18)
             .contentShape(Rectangle())

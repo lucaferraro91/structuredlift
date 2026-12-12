@@ -30,7 +30,7 @@ struct ExerciseLogger: View {
         if let w = store.active, let entry = w.entries.first(where: { $0.id == entryID }), let ex = store.exercise(entry.exerciseID) {
             VStack(spacing: 10) {
                 // Oben fix: Diagramm und Loggen
-                ExerciseProgress(store: store, exercise: ex, height: 120, compact: true)
+                ExerciseProgress(store: store, exercise: ex, height: 120, compact: true, health: store.health)
                     .padding(12)
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
                 logCard(w, entry, ex)
@@ -186,9 +186,6 @@ struct ExerciseLogger: View {
 
     @ToolbarContentBuilder private func toolbar(_ w: ActiveWorkout, _ entry: ActiveWorkout.Entry) -> some ToolbarContent {
         ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil }.font(Theme.heading(.subheadline)) }
-        if store.health.watchConnected || store.health.heartRate != nil {
-            ToolbarItem(placement: .topBarTrailing) { HeartBadge(health: store.health) }
-        }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button { picking = true } label: { Label("Übung hinzufügen (nur heute)", systemImage: "plus.circle") }
@@ -437,10 +434,12 @@ struct HeartBadge: View {
     var body: some View {
         HStack(spacing: 4) {
             Image(systemName: "heart.fill").foregroundStyle(Theme.accent).accessibilityHidden(true)
-            Text(health.heartRate.map(String.init) ?? "--").font(Theme.heading(.headline)).monospacedDigit()
+            Text(health.heartRate.map(String.init) ?? "--").font(Theme.heading(.subheadline)).monospacedDigit()
+                .foregroundStyle(Theme.text).contentTransition(.numericText())
             Text("Puls").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
         }
-        .padding(.horizontal, 6)
+        .fixedSize()
+        .animation(.default, value: health.heartRate)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Puls \(health.heartRate.map(String.init) ?? "unbekannt")")
     }

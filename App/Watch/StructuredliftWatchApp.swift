@@ -73,7 +73,9 @@ struct WatchHome: View {
             VStack(spacing: 8) {
                 Image(systemName: "dumbbell.fill").font(.title2).foregroundStyle(WTheme.accent).accessibilityHidden(true)
                 Text("Structuredlift").font(.headline)
-                if let saved = w.saved {
+                if w.saving {
+                    HStack(spacing: 6) { ProgressView().frame(width: 18); Text("Wird in Health gespeichert …").font(.caption2) }
+                } else if let saved = w.saved {
                     Label("In Health gespeichert · \(saved.formatted(date: .omitted, time: .shortened))", systemImage: "checkmark.circle")
                         .font(.footnote).multilineTextAlignment(.center)
                 } else {

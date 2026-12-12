@@ -16,6 +16,8 @@ final class WatchWorkout {
     private(set) var activeKcal: Double = 0
     private(set) var state: WatchState?
     private(set) var saved: Date?
+    /// Training beendet, Workout wird noch in Apple Health gespeichert.
+    private(set) var saving = false
     private(set) var error: String?
 
     private let store = HKHealthStore()
@@ -58,11 +60,11 @@ final class WatchWorkout {
             error = nil
             let now = Date()
             s.startActivity(with: now)
-            try await b.beginCollection(at: now)
             start = now
             running = true
-            // Aufs iPhone spiegeln: dort erscheint der Puls im Training.
-            try? await s.startMirroringToCompanionDevice()
+            // Aufs iPhone spiegeln (dort erscheint der Puls) – parallel zum Start der Aufzeichnung
+            Task { try? await s.startMirroringToCompanionDevice() }
+            try await b.beginCollection(at: now)
         } catch {
             self.error = error.localizedDescription
             session = nil
@@ -71,15 +73,20 @@ final class WatchWorkout {
     }
 
     /// Beenden und in Apple Health speichern.
+    /// Die Ansicht geht sofort zurück (mit kurzem Tippen); gespeichert wird danach im Hintergrund.
     func finish() async {
         guard !finishing, let s = session, let b = builder else { return }
         finishing = true
-        defer { finishing = false }
+        saving = true
+        defer { finishing = false; saving = false }
         let end = Date()
+        let title = state?.title
+        clear()
+        WKInterfaceDevice.current().play(.stop)
         if s.state != .ended { s.end() }
         do {
             try await b.endCollection(at: end)
-            if let title = state?.title {
+            if let title {
                 try? await b.addMetadata([HKMetadataKeyWorkoutBrandName: "Structuredlift", "Structuredlift.Plan": title])
             }
             _ = try await b.finishWorkout()
@@ -87,15 +94,16 @@ final class WatchWorkout {
         } catch {
             self.error = error.localizedDescription
         }
-        clear()
     }
 
     /// Beenden ohne zu speichern.
     func discard() {
         guard let s = session else { return }
-        if s.state != .ended { s.end() }
-        builder?.discardWorkout()
+        let b = builder
         clear()
+        WKInterfaceDevice.current().play(.stop)
+        if s.state != .ended { s.end() }
+        b?.discardWorkout()
     }
 
     /// Session wurde beendet, ohne dass die Watch selbst beendet hat (das iPhone hat die gespiegelte Session
@@ -120,7 +128,10 @@ final class WatchWorkout {
     fileprivate func received(_ data: [Data]) {
         for d in data {
             switch WatchMessage.decode(d) {
-            case .state(let s)?: apply(s)
+            case .state(let s)?:
+                // Erste Nachricht vom iPhone = Verbindung steht: Puls gleich schicken statt auf den nächsten Messwert zu warten
+                if state == nil { sendVitals() }
+                apply(s)
             case .finish?: Task { await finish() }
             case .discard?: discardRequested = true; discard()
             case .vitals?, nil: break
@@ -153,11 +164,14 @@ final class WatchWorkout {
            let q = b.statistics(for: HKQuantityType(.activeEnergyBurned))?.sumQuantity() {
             activeKcal = q.doubleValue(for: .kilocalorie())
         }
-        // Puls und Energie ans iPhone (gespiegelte Session)
-        if let s = session {
-            let data = WatchMessage.vitals(heartRate: heartRate, kcal: activeKcal).encoded()
-            Task { try? await s.sendToRemoteWorkoutSession(data: data) }
-        }
+        sendVitals()
+    }
+
+    /// Puls und Energie ans iPhone (gespiegelte Session).
+    private func sendVitals() {
+        guard let s = session, heartRate != nil || activeKcal > 0 else { return }
+        let data = WatchMessage.vitals(heartRate: heartRate, kcal: activeKcal).encoded()
+        Task { try? await s.sendToRemoteWorkoutSession(data: data) }
     }
 
     fileprivate func failed(_ text: String) { error = text }
