@@ -23,6 +23,9 @@ final class WatchWorkout {
     private var builder: HKLiveWorkoutBuilder?
     private var delegate: Delegate?
     private var restAlarm: Task<Void, Never>?
+    /// Vom iPhone verlangt: nicht speichern.
+    private var discardRequested = false
+    private var finishing = false
 
     func authorize() async -> Bool {
         let share: Set<HKSampleType> = [.workoutType(), HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate)]
@@ -69,9 +72,11 @@ final class WatchWorkout {
 
     /// Beenden und in Apple Health speichern.
     func finish() async {
-        guard let s = session, let b = builder else { return }
+        guard !finishing, let s = session, let b = builder else { return }
+        finishing = true
+        defer { finishing = false }
         let end = Date()
-        s.end()
+        if s.state != .ended { s.end() }
         do {
             try await b.endCollection(at: end)
             if let title = state?.title {
@@ -88,12 +93,20 @@ final class WatchWorkout {
     /// Beenden ohne zu speichern.
     func discard() {
         guard let s = session else { return }
-        s.end()
+        if s.state != .ended { s.end() }
         builder?.discardWorkout()
         clear()
     }
 
+    /// Session wurde beendet, ohne dass die Watch selbst beendet hat (das iPhone hat die gespiegelte Session
+    /// beendet): speichern oder – wenn das iPhone «Verwerfen» geschickt hat – verwerfen.
+    fileprivate func sessionEnded() {
+        guard session != nil, !finishing else { return }
+        if discardRequested { discard() } else { Task { await finish() } }
+    }
+
     private func clear() {
+        discardRequested = false
         session = nil
         builder = nil
         running = false
@@ -109,7 +122,7 @@ final class WatchWorkout {
             switch WatchMessage.decode(d) {
             case .state(let s)?: apply(s)
             case .finish?: Task { await finish() }
-            case .discard?: discard()
+            case .discard?: discardRequested = true; discard()
             case .vitals?, nil: break
             }
         }
@@ -153,7 +166,9 @@ final class WatchWorkout {
         weak var owner: WatchWorkout?
         init(owner: WatchWorkout) { self.owner = owner }
 
-        func workoutSession(_ s: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {}
+        func workoutSession(_ s: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {
+            if to == .ended { Task { @MainActor in self.owner?.sessionEnded() } }
+        }
         func workoutSession(_ s: HKWorkoutSession, didFailWithError error: Error) {
             let t = error.localizedDescription
             Task { @MainActor in self.owner?.failed(t) }

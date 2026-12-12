@@ -71,9 +71,25 @@ final class HealthBridge {
     func send(_ state: WatchState) { send(.state(state)) }
 
     /// Training beendet: Watch speichert das Workout in Apple Health.
-    func finish() { send(.finish); reset() }
+    func finish() { end(.finish) }
     /// Training verworfen: Watch beendet, ohne zu speichern.
-    func discard() { send(.discard); reset() }
+    func discard() { end(.discard) }
+
+    /// Nachricht schicken und die gespiegelte Session zusätzlich direkt beenden. Die Watch reagiert auf beides
+    /// (das Session-Ende kommt auch an, wenn die Nachricht unterwegs verloren geht). Ohne Session bleibt es
+    /// gemerkt, bis die Watch sich verbindet.
+    private func end(_ m: WatchMessage) {
+        heartRate = nil
+        activeKcal = 0
+        guard let s = session else { pending = m; return }
+        pending = nil
+        let data = m.encoded()
+        Task {
+            try? await s.sendToRemoteWorkoutSession(data: data)
+            try? await Task.sleep(for: .seconds(1))
+            if s.state != .ended { s.end() }
+        }
+    }
 
     private func send(_ m: WatchMessage) {
         guard let session else { pending = m; return }
@@ -81,17 +97,21 @@ final class HealthBridge {
         Task { try? await session.sendToRemoteWorkoutSession(data: data) }
     }
 
-    private func reset() {
-        pending = nil
-        heartRate = nil
-        activeKcal = 0
-    }
-
     fileprivate func attach(_ s: HKWorkoutSession) {
         session = s
         s.delegate = delegate
         watchConnected = true
-        if let p = pending { pending = nil; send(p) }
+        guard let p = pending else { return }
+        switch p {
+        case .finish, .discard: end(p)
+        default: pending = nil; send(p)
+        }
+    }
+
+    /// Verbindung kurz weg: Session behalten (HealthKit verbindet neu), nur die Anzeige zurücksetzen.
+    fileprivate func disconnected() {
+        watchConnected = false
+        heartRate = nil
     }
 
     fileprivate func ended() {
@@ -105,6 +125,7 @@ final class HealthBridge {
             if case .vitals(let hr, let kcal)? = WatchMessage.decode(d) {
                 heartRate = hr
                 activeKcal = kcal
+                watchConnected = true
             }
         }
     }
@@ -122,7 +143,7 @@ final class HealthBridge {
             Task { @MainActor in self.owner?.lastError = text }
         }
         func workoutSession(_ s: HKWorkoutSession, didDisconnectFromRemoteDeviceWithError error: Error?) {
-            Task { @MainActor in self.owner?.ended() }
+            Task { @MainActor in self.owner?.disconnected() }
         }
         func workoutSession(_ s: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
             Task { @MainActor in self.owner?.received(data) }
