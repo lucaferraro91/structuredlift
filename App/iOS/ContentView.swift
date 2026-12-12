@@ -32,7 +32,9 @@ struct TrainingHome: View {
                     switch route {
                     case .folder(let p): PlanBrowser(store: store, path: p)
                     case .plan: EmptyView()
-                    case .workout: WorkoutOverview(store: store)
+                    case .workout:
+                        if let id = store.currentEntryID { ExerciseLogger(store: store, entryID: id) }
+                        else { WebList { Section { Text("Kein laufendes Training.").foregroundStyle(Theme.muted) } } }
                     case .exercise(let id): ExerciseLogger(store: store, entryID: id)
                     }
                 }

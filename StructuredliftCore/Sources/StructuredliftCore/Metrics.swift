@@ -38,6 +38,8 @@ public enum Metrics {
 
     /// Eine Übung in einem Training (für Verlauf und Diagramme).
     public struct ExerciseSession: Sendable, Equatable {
+        /// Training, in dem die Sätze gemacht wurden (zum Öffnen aus dem Verlauf).
+        public var workoutID: UUID
         public var date: Date
         public var sets: [LoggedSet]
         public var maxWeightKg: Double
@@ -56,7 +58,7 @@ public enum Metrics {
             let done = ex?.isTimed == true ? sets : sets.filter { $0.reps > 0 }
             let maxW = done.map { load($0, ex) }.max() ?? 0
             let best = sets.compactMap { estimatedOneRepMax(weightKg: load($0, ex), reps: $0.reps) }.max()
-            out.append(ExerciseSession(date: first.date, sets: sets, maxWeightKg: maxW, best1RMKg: best,
+            out.append(ExerciseSession(workoutID: w.id, date: first.date, sets: sets, maxWeightKg: maxW, best1RMKg: best,
                                        volumeKg: sets.reduce(0) { $0 + volume($1, ex) }))
         }
         return out.sorted { $0.date > $1.date }
@@ -66,17 +68,19 @@ public enum Metrics {
         public var reps: Int
         public var weightKg: Double
         public var date: Date
+        /// Training mit dem Rekordsatz.
+        public var workoutID: UUID
     }
 
     /// Bestleistungen: schwerstes Gewicht, das mindestens `reps` Mal bewegt wurde (z. B. 1/3/5/6 Rep Max).
     public static func repMaxes(of exerciseID: UUID, in log: TrainingLog, reps: [Int] = [1, 3, 5, 6]) -> [RepMax] {
         let ex = log.exercise(exerciseID)
-        let sets = log.workouts.flatMap { $0.sets }.filter { $0.exerciseID == exerciseID && $0.reps > 0 }
+        let sets = log.workouts.flatMap { w in w.sets.filter { $0.exerciseID == exerciseID && $0.reps > 0 }.map { (w.id, $0) } }
         return reps.compactMap { r in
-            let ok = sets.filter { $0.reps >= r }
+            let ok = sets.filter { $0.1.reps >= r }
             // schwerstes Gewicht; bei Gleichstand das früheste Datum (wann es zum ersten Mal geschafft wurde)
-            guard let best = ok.max(by: { (load($0, ex), $1.date) < (load($1, ex), $0.date) }) else { return nil }
-            return RepMax(reps: r, weightKg: load(best, ex), date: best.date)
+            guard let best = ok.max(by: { (load($0.1, ex), $1.1.date) < (load($1.1, ex), $0.1.date) }) else { return nil }
+            return RepMax(reps: r, weightKg: load(best.1, ex), date: best.1.date, workoutID: best.0)
         }
     }
 

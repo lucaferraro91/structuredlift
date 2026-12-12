@@ -82,6 +82,10 @@ Date,Workout Name,Exercise Name,Reps,Weight (kg),Weight (lb),Notes,Duration
     let hist = Metrics.history(of: bench, in: log)
     #expect(hist.count == 2)
     #expect(hist[1].maxWeightKg == 95)
+    // Verlauf und Rekorde zeigen auf ihr Training
+    for h in hist { #expect(log.workouts.first { $0.id == h.workoutID }?.sets.contains { $0.exerciseID == bench } == true) }
+    let w1 = try #require(log.workouts.first { $0.id == rm[0].workoutID })
+    #expect(w1.sets.contains { $0.exerciseID == bench && $0.weightKg == 95 && $0.reps >= 1 })
 }
 
 @Test func wendlerWeightsAreRounded() {

@@ -15,6 +15,7 @@ struct PlanBrowser: View {
     @State private var exportURL: URL?
     @State private var editing: Routine?
     @State private var replacing: Routine?
+    @State private var pickingFree = false
 
     var body: some View {
         let folders = store.plans.subfolders(of: path)
@@ -23,7 +24,7 @@ struct PlanBrowser: View {
             if path.isEmpty {
                 if let a = store.active {
                     Section {
-                        NavigationLink(value: TrainingRoute.workout) {
+                        Button { store.openActive() } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Weiter: \(a.name)").font(Theme.heading(.headline))
@@ -31,13 +32,11 @@ struct PlanBrowser: View {
                                 }
                             } icon: { Image(systemName: "figure.strengthtraining.traditional").foregroundStyle(Theme.accent) }
                         }
+                        .foregroundStyle(Theme.text)
                     } header: { Hdr("Laufendes Training") }
                 } else {
                     Section {
-                        Button {
-                            store.start(ActiveWorkout(name: "Freies Training", start: .now))
-                            store.trainingPath.append(.workout)
-                        } label: {
+                        Button { pickingFree = true } label: {
                             Label("Freies Training starten", systemImage: "plus.circle.fill").font(Theme.heading(.headline))
                         }
                     }
@@ -154,11 +153,20 @@ struct PlanBrowser: View {
             Button("Abbrechen", role: .cancel) {}
         } message: { Text("Deine Trainings im Verlauf bleiben.") }
         .sheet(item: $editing) { r in PlanEditor(store: store, plan: r) }
+        // Freies Training: erst die erste Übung wählen, dann direkt loggen
+        .sheet(isPresented: $pickingFree) {
+            ExercisePicker(store: store) { id in
+                var w = ActiveWorkout(name: "Freies Training", start: .now)
+                w.add(id)
+                store.start(w)
+                store.openActive()
+            }
+        }
         .confirmationDialog("Es läuft schon ein Training («\(store.active?.name ?? "")»).",
                             isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } }), titleVisibility: .visible) {
-            Button("Laufendes Training fortsetzen") { store.trainingPath.append(.workout) }
+            Button("Laufendes Training fortsetzen") { store.openActive() }
             Button("Verwerfen und «\(replacing?.name ?? "")» starten", role: .destructive) {
-                if let r = replacing { store.discardActive(); store.start(plan: r); store.trainingPath.append(.workout) }
+                if let r = replacing { store.discardActive(); store.start(plan: r); store.openActive() }
             }
             Button("Abbrechen", role: .cancel) {}
         }
@@ -202,11 +210,11 @@ extension PlanBrowser {
     /// Plan antippen startet das Training direkt (ohne Vorschau). Läuft schon dasselbe, geht es dorthin.
     fileprivate func startTapped(_ r: Routine) {
         if let a = store.active {
-            if a.routineID == r.id { store.trainingPath.append(.workout) } else { replacing = r }
+            if a.routineID == r.id { store.openActive() } else { replacing = r }
             return
         }
         store.start(plan: r)
-        store.trainingPath.append(.workout)
+        store.openActive()
     }
 }
 

@@ -258,6 +258,26 @@ final class LiftStore {
         catch { strava.errors[w.id] = error.localizedDescription }
     }
 
+    /// Übung, die beim Öffnen des laufenden Trainings angezeigt wird: die nächste offene, sonst die erste.
+    var currentEntryID: UUID? {
+        guard let a = active else { return nil }
+        return a.nextOpen?.entry.id ?? a.entries.first(where: { !$0.skipped })?.id ?? a.entries.first?.id
+    }
+
+    /// Laufendes Training öffnen – direkt in der Übungsansicht (ohne Übersicht).
+    func openActive() {
+        guard active != nil else { return }
+        trainingPath.append(currentEntryID.map { .exercise($0) } ?? .workout)
+    }
+
+    /// Gespeichertes Training endgültig löschen (in Health/auf Strava bleibt es).
+    func deleteWorkout(_ id: UUID) async {
+        var l = log
+        l.workouts.removeAll { $0.id == id }
+        apply(l)
+        await save()
+    }
+
     func discardActive() {
         rest.stop()
         active = nil

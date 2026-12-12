@@ -133,6 +133,8 @@ struct ExerciseProgress: View {
     let store: LiftStore
     let exercise: Exercise
     var height: CGFloat = 200
+    /// Kompakt (im Training): Zeitraum als Menü neben dem Blättern statt eigener Zeile.
+    var compact = false
     enum Metric: String, CaseIterable, Identifiable { case max = "Max", oneRM = "1RM", volume = "Volumen", reps = "Wdh."; var id: Self { self } }
     enum Span: String, CaseIterable, Identifiable {
         case m3 = "3 M", m6 = "6 M", year = "1 J", three = "3 J", all = "Alles"
@@ -150,7 +152,29 @@ struct ExerciseProgress: View {
         VStack(alignment: .leading, spacing: 10) {
             Picker("Wert", selection: $metric) { ForEach(Metric.allCases) { Text($0.rawValue).tag($0) } }
                 .pickerStyle(.segmented)
-            if span.pages {
+            if compact {
+                HStack(spacing: 4) {
+                    if span.pages {
+                        Button { page += 1 } label: { Image(systemName: "chevron.left").frame(width: 32, height: 28) }
+                            .disabled(first.map { $0 >= window.lowerBound } ?? true)
+                            .accessibilityLabel("Früherer Zeitraum")
+                    }
+                    Text(span.pages ? title(window) : span.rawValue).font(Theme.heading(.subheadline)).monospacedDigit().foregroundStyle(Theme.text)
+                    if span.pages {
+                        Button { page -= 1 } label: { Image(systemName: "chevron.right").frame(width: 32, height: 28) }
+                            .disabled(page == 0)
+                            .accessibilityLabel("Späterer Zeitraum")
+                    }
+                    Spacer()
+                    Menu {
+                        Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
+                    } label: {
+                        Label(span.rawValue, systemImage: "calendar").font(Theme.heading(.subheadline))
+                    }
+                    .accessibilityLabel("Zeitraum: \(span.rawValue)")
+                }
+                .buttonStyle(.plain).foregroundStyle(Theme.accent)
+            } else if span.pages {
                 HStack {
                     Button { page += 1 } label: { Image(systemName: "chevron.left").frame(width: 44, height: 32) }
                         .disabled(first.map { $0 >= window.lowerBound } ?? true)
@@ -171,14 +195,16 @@ struct ExerciseProgress: View {
                     if g.translation.width > 0, let first, first < window.lowerBound { page += 1 }
                     if g.translation.width < 0, page > 0 { page -= 1 }
                 })
-            if !span.pages {
+            if !span.pages && !compact {
                 Text(metric == .volume || metric == .reps ? "Je Monat: Durchschnitt pro Training." : "Je Monat: bester Wert.")
                     .font(Theme.text(.caption)).foregroundStyle(Theme.muted)
             }
-            Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
-                .pickerStyle(.segmented)
-                .onChange(of: span) { page = 0 }
+            if !compact {
+                Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented)
+            }
         }
+        .onChange(of: span) { page = 0 }
     }
 
     private func window(_ span: Span, _ page: Int) -> Range<Date> {
@@ -243,6 +269,7 @@ struct RecordRows: View {
     let maxes: [Metrics.RepMax]
     var body: some View {
         ForEach(maxes, id: \.reps) { m in
+            WorkoutLink(store: store, id: m.workoutID) {
             LabeledContent {
                 VStack(alignment: .trailing, spacing: 0) {
                     Text(Fmt.weight(m.weightKg, store.unit)).font(Theme.heading(.title3)).foregroundStyle(Theme.text)
@@ -250,6 +277,7 @@ struct RecordRows: View {
                 }
             } label: {
                 Label("\(m.reps) Rep Max", systemImage: "trophy").font(Theme.text(.body, .medium))
+            }
             }
         }
     }
@@ -262,6 +290,7 @@ struct SessionRows: View {
     let sessions: [Metrics.ExerciseSession]
     var body: some View {
         ForEach(Array(sessions.enumerated()), id: \.offset) { _, s in
+            WorkoutLink(store: store, id: s.workoutID) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text(Fmt.date(s.date)).font(Theme.heading(.subheadline))
@@ -272,6 +301,21 @@ struct SessionRows: View {
                     .font(Theme.text(.subheadline)).monospacedDigit()
             }
             .padding(.vertical, 2)
+            }
+        }
+    }
+}
+
+/// Zeile, die das Training öffnet, in dem sie entstanden ist (Verlauf, Rekorde).
+struct WorkoutLink<Label: View>: View {
+    let store: LiftStore
+    let id: UUID
+    @ViewBuilder var label: Label
+    var body: some View {
+        if let w = store.workouts.first(where: { $0.id == id }) {
+            NavigationLink { WorkoutDetail(store: store, workout: w) } label: { label }
+        } else {
+            label
         }
     }
 }

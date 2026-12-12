@@ -5,6 +5,7 @@ import StructuredliftCore
 struct HistoryView: View {
     let store: LiftStore
     @State private var search = ""
+    @State private var deleting: Workout?
 
     private struct MonthGroup: Identifiable { let id: String; let title: String; let workouts: [Workout] }
 
@@ -33,6 +34,12 @@ struct HistoryView: View {
                     Section {
                         ForEach(g.workouts) { w in
                             NavigationLink { WorkoutDetail(store: store, workout: w) } label: { WorkoutRow(store: store, workout: w) }
+                                .swipeActions(edge: .trailing) {
+                                    Button(role: .destructive) { deleting = w } label: { Label("Löschen", systemImage: "trash") }
+                                }
+                                .contextMenu {
+                                    Button(role: .destructive) { deleting = w } label: { Label("Training löschen", systemImage: "trash") }
+                                }
                         }
                     } header: {
                         HStack {
@@ -46,6 +53,22 @@ struct HistoryView: View {
             }
             .searchable(text: $search, prompt: "Training oder Übung suchen")
             .navigationTitle("Verlauf")
+            .deleteWorkoutDialog(store: store, workout: $deleting)
+        }
+    }
+}
+
+extension View {
+    /// Rückfrage vor dem endgültigen Löschen eines Trainings.
+    func deleteWorkoutDialog(store: LiftStore, workout: Binding<Workout?>, onDeleted: @escaping () -> Void = {}) -> some View {
+        confirmationDialog("Training löschen?", isPresented: Binding(get: { workout.wrappedValue != nil }, set: { if !$0 { workout.wrappedValue = nil } }),
+                           titleVisibility: .visible, presenting: workout.wrappedValue) { w in
+            Button("«\(w.name.isEmpty ? "Training" : w.name)» löschen", role: .destructive) {
+                Task { await store.deleteWorkout(w.id); onDeleted() }
+            }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { w in
+            Text("\(Fmt.date(w.start)) · \(w.sets.count) Sätze. Das lässt sich nicht rückgängig machen. In Apple Health und auf Strava bleibt es bestehen.")
         }
     }
 }
@@ -73,6 +96,8 @@ struct WorkoutRow: View {
 struct WorkoutDetail: View {
     let store: LiftStore
     let workout: Workout
+    @State private var deleting: Workout?
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let s = Metrics.summary(workout, in: store.log)
@@ -107,9 +132,17 @@ struct WorkoutDetail: View {
                 } header: { Hdr(ex?.name ?? "Übung") }
             }
             StravaSection(store: store, workout: workout)
+            if store.workouts.contains(where: { $0.id == workout.id }) {
+                Section {
+                    Button(role: .destructive) { deleting = workout } label: { Label("Training löschen", systemImage: "trash") }
+                }
+            }
         }
         .navigationTitle(workout.name.isEmpty ? "Training" : workout.name)
         .navigationBarTitleDisplayMode(.inline)
+        .deleteWorkoutDialog(store: store, workout: $deleting) {
+            if store.lastSaved?.id == workout.id { store.lastSaved = nil } else { dismiss() }
+        }
     }
 }
 
