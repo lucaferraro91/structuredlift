@@ -108,8 +108,8 @@ strength,gym,lifting,weightlifting,barbell,log,workout,sets,reps,1RM,bench,squat
 | Altersfreigabe | Alle Fragen «Nein» → 4+ |
 | Preis | Gratis (Luca bestätigt) |
 | Copyright | `2026 Luca Ferraro` |
-| Support-URL | z. B. `https://structuredride.com/structuredlift` (Seite muss existieren – PC-Session) |
-| Datenschutz-URL | z. B. `https://structuredride.com/datenschutz/structuredlift` (Pflicht wegen HealthKit – PC-Session) |
+| Support-URL | `https://structuredride.com/structuredlift/` |
+| Datenschutz-URL | `https://structuredride.com/privacy/structuredlift/` |
 | Länder | Luca entscheidet (Vorschlag: alle deutschsprachigen + weltweit) |
 | Anmeldung für Prüfer | Nicht nötig (kein Konto). Strava ist optional. |
 
