@@ -133,9 +133,8 @@ länger als für die Anfrage selbst zugänglich):
 - Trainings, Pläne, Einstellungen: nur lokal auf dem iPhone (und in dessen iCloud-/Geräte-Backup).
 - HealthKit: Puls und Energie werden gelesen und das Workout gespeichert – alles auf dem Gerät, nichts an einen Server.
 - Strava: Upload nur auf ausdrücklichen Wunsch, direkt ins eigene Strava-Konto des Nutzers. Der Code-Tausch läuft
-  über structuredride.com/api/strava/token, der Server speichert dabei nichts (bitte in der PC-Session bestätigen
-  lassen, dass dort weder Token noch Athleten-Daten gespeichert oder geloggt werden – sonst müsste
-  «Kennungen → Benutzer-ID» angegeben werden).
+  über structuredride.com/api/strava/token. Bestätigt von der PC-Session (13.12.2026, worker/strava.js): keine Tokens,
+  keine Athleten-Daten, keine Logs; nur ein IP-Zähler gegen Missbrauch (30/h), der nach der Stunde gelöscht wird.
 - Kein Tracking, keine Werbung, keine Analyse, keine Absturz-SDKs. Das Datenschutz-Manifest
   (`App/iOS/PrivacyInfo.xcprivacy`) sagt dasselbe.
 
