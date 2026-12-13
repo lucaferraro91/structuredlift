@@ -115,11 +115,11 @@ strength,gym,lifting,weightlifting,barbell,log,workout,sets,reps,1RM,bench,squat
 
 **Hinweise für die Prüfung (App Review → Notes):**
 ```
-No account is required. On the "Training" tab tap "Freies Training starten", type any exercise name (e.g. "Squat") to create it, then log sets with the LOG button. Plans can be created with "Neuer Plan".
-The Apple Watch app starts automatically with a workout when "Apple Watch mitstarten" is on (Einstellungen).
-Health data (heart rate, active energy) is only read during a workout and the workout is saved to Apple Health; nothing leaves the device.
-Strava upload is optional (Einstellungen → Strava) and only sends the finished workout (duration and sets as text) to the user's own Strava account.
-The app is available in English and German (follows the device language).
+No account is required. On the "Workout" tab tap "Start free workout", type any exercise name (e.g. "Squat") or pick one of the built-in exercises, then log sets with the LOG button. Ready-made plans (e.g. "531 First Set Last") are in the "Plans" section; new plans via "New plan".
+The Apple Watch app starts automatically with a workout when "Start Apple Watch too" is on (Settings).
+Health data (heart rate, active energy) is only read during a workout and the workout is saved to Apple Health; it is never sent to a server.
+Strava upload is optional (Settings → Connect with Strava) and only sends the finished workout (duration and sets as text) to the user's own Strava account. The OAuth code exchange goes through structuredride.com/api/strava/token (keeps the client secret out of the app; nothing is stored).
+The app is available in English and German (follows the device language; English for all other languages). Labels above are the English ones.
 ```
 
 ---
