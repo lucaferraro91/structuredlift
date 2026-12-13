@@ -150,6 +150,8 @@ public struct ActiveWorkout: Codable, Sendable, Equatable {
             } }
         }
         guard !sets.isEmpty else { return nil }
+        // In der Reihenfolge, in der geloggt wurde (z. B. freie Aufwärmsätze vor den geplanten) – so stehen sie auch auf Strava
+        sets.sort { $0.date < $1.date }
         return Workout(name: name.trimmingCharacters(in: .whitespaces).isEmpty ? "Training" : name,
                        start: start, end: max(end, sets.map(\.date).max()!), sets: sets)
     }

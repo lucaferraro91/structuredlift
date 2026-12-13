@@ -277,3 +277,21 @@ func realExportImports() throws {
 enum XMLDocumentCheck {
     static func parse(_ s: String) throws -> Bool { XMLParser(data: Data(s.utf8)).parse() }
 }
+
+/// Freie Sätze (z. B. Aufwärmen ohne Vorgabe, als Extra-Übung angehängt) stehen in der Reihenfolge, in der sie geloggt wurden.
+@Test func finishedKeepsLoggedOrder() throws {
+    let dl = UUID(), raise = UUID(), t0 = Date(timeIntervalSince1970: 1_000_000)
+    var a = ActiveWorkout(name: "531 Deadlift", start: t0, entries: [
+        .init(exerciseID: dl, sets: [.init(targetReps: 5, targetWeightKg: 115, reps: 5, weightKg: 115)]),
+        .init(exerciseID: raise, sets: []),
+    ])
+    a.add(dl)   // freie Extra-Übung Deadlift fürs Aufwärmen
+    let warm = a.entries.last!.id
+    a.log(entryID: warm, reps: 5, weightKg: 60, at: t0.addingTimeInterval(60))
+    a.log(entryID: warm, reps: 3, weightKg: 100, at: t0.addingTimeInterval(180))
+    a.log(entryID: a.entries[0].id, reps: 5, weightKg: 115, at: t0.addingTimeInterval(400))
+    a.log(entryID: a.entries[1].id, reps: 8, weightKg: 76, at: t0.addingTimeInterval(700))
+    let w = try #require(a.finished(end: t0.addingTimeInterval(800)))
+    var log = TrainingLog(); log.exercises = [Exercise(id: dl, name: "Deadlift"), Exercise(id: raise, name: "Leg Raise")]
+    #expect(StravaActivity.description(w, in: log).hasPrefix("Deadlift 60×5, 100×3, 115×5\nLeg Raise 76×8\n"))
+}
