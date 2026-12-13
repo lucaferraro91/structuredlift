@@ -47,10 +47,10 @@ struct ExerciseLogger: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar(w, entry) }
             .toolbar(.hidden, for: .tabBar)   // ganzer Bildschirm fürs Training; zurück mit ‹
-            .onAppear { prefill(w, entry); UIApplication.shared.isIdleTimerDisabled = true }
+            .onAppear { store.focusedEntryID = entryID; prefill(w, entry); UIApplication.shared.isIdleTimerDisabled = true }
             .onDisappear { if store.active == nil { UIApplication.shared.isIdleTimerDisabled = false } }
             .onChange(of: entry.doneCount) { prefill(store.active ?? w, entry, force: true) }
-            .onChange(of: entryID) { if let a = store.active, let e = a.entries.first(where: { $0.id == entryID }) { prefill(a, e, force: true) } }
+            .onChange(of: entryID) { store.focusedEntryID = entryID; if let a = store.active, let e = a.entries.first(where: { $0.id == entryID }) { prefill(a, e, force: true) } }
             .sensoryFeedback(.success, trigger: last) { _, new in new?.record == true }
             .sheet(isPresented: $settingTM) { NavigationStack { WebList { ExerciseSettingsSection(store: store, exercise: ex) }
                 .navigationTitle(ex.name).navigationBarTitleDisplayMode(.inline)
@@ -332,6 +332,7 @@ struct EntryList: View {
     let store: LiftStore
     let currentID: UUID
     let select: (UUID) -> Void
+    @State private var picking = false
 
     static func title(_ e: ActiveWorkout.Entry, _ store: LiftStore) -> String {
         (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? "Übung")
@@ -355,9 +356,29 @@ struct EntryList: View {
                                 }
                         }
                     } footer: { Text("\(w.doneCount) von \(w.setCount) Sätzen · nach links wischen: überspringen") }
+                    Section {
+                        Button { picking = true } label: {
+                            Label("Zusätzliche Übung (nur heute)", systemImage: "plus.circle.fill")
+                                .font(Theme.heading(.headline)).foregroundStyle(Theme.accent)
+                        }
+                    }
                 }
                 .navigationTitle(w.name)
                 .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button { picking = true } label: {
+                            Label("Übung", systemImage: "plus").labelStyle(.titleAndIcon).font(Theme.heading(.subheadline))
+                        }
+                        .accessibilityLabel("Zusätzliche Übung hinzufügen")
+                    }
+                }
+                .sheet(isPresented: $picking) {
+                    ExercisePicker(store: store) { id in
+                        store.active?.add(id)
+                        if let e = store.active?.entries.last { select(e.id) }
+                    }
+                }
             }
         }
     }

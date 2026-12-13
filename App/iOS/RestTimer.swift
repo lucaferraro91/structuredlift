@@ -47,6 +47,13 @@ final class RestTimer {
         persistAndSchedule()
     }
 
+    /// «Als Nächstes» ändern, ohne die Pause neu zu starten (z. B. zu einer anderen Übung gewechselt).
+    func setNext(_ n: String?) {
+        guard n != next else { return }
+        next = n
+        persistAndSchedule()
+    }
+
     /// Pause beenden (überspringen) bzw. Hinweis «Pause vorbei» schliessen.
     func stop() {
         end = nil

@@ -27,6 +27,14 @@ final class LiftStore {
     var active: ActiveWorkout? {
         didSet { if active != oldValue { saveActive(); if active != nil { syncWatch() } } }
     }
+    /// Übung, die gerade in der Übungsansicht offen ist. «Als Nächstes», Pausen-Hinweis und Watch folgen ihr,
+    /// nicht der Reihenfolge des Plans (z. B. nach dem Wechsel auf eine freie Übung).
+    var focusedEntryID: UUID? {
+        didSet {
+            guard focusedEntryID != oldValue else { return }
+            if rest.isRunning { rest.setNext(nextText) } else { syncWatch() }
+        }
+    }
     let rest = RestTimer()
     /// Apple Watch + Health (Puls live, Workout speichern).
     let health = HealthBridge()
@@ -58,7 +66,8 @@ final class LiftStore {
     /// Stand für die Watch: Übung, Sätze, Pause, Als Nächstes.
     var watchState: WatchState? {
         guard let a = active else { return nil }
-        let current = a.nextOpen.map { n in (n.entry.item.map { $0.label + ". " } ?? "") + (exercise(n.entry.exerciseID)?.name ?? "Übung") }
+        let entry = focusedEntry(a) ?? a.nextOpen?.entry
+        let current = entry.map { e in (e.item.map { $0.label + ". " } ?? "") + (exercise(e.exerciseID)?.name ?? "Übung") }
         return WatchState(title: a.name, exercise: current, setsDone: a.doneCount, setsTotal: a.setCount,
                           restEnd: rest.end, next: nextText)
     }
@@ -226,13 +235,30 @@ final class LiftStore {
         try? data.write(to: plansFile, options: .atomic)
     }
 
-    /// Nächster offener Satz als Text («Squat: 90 kg × 5»), immer mit den aktuellen Werten.
+    /// Die offene Übung, solange sie noch im Training ist und nicht übersprungen.
+    private func focusedEntry(_ a: ActiveWorkout) -> ActiveWorkout.Entry? {
+        guard let id = focusedEntryID else { return nil }
+        return a.entries.first { $0.id == id && !$0.skipped }
+    }
+
+    /// Nächster Satz als Text («Squat: 90 kg × 5»), immer mit den aktuellen Werten. Geht von der offenen Übung aus:
+    /// hat sie noch offene Sätze oder ist sie frei (ohne Vorgabe), kommt sie wieder; sonst die nächste offene danach.
     var nextText: String? {
-        guard let next = active?.nextOpen else { return nil }
-        let ex = exercise(next.entry.exerciseID)
-        let set = next.entry.sets[next.index]
-        let what = set.reps > 0 || set.durationS > 0 ? ": " + Fmt.set(set.logged(next.entry.exerciseID), ex, unit) : ""
-        let label = next.entry.item.map { $0.label + ". " } ?? ""
+        guard let a = active else { return nil }
+        let entry: ActiveWorkout.Entry, reps: Int, kg: Double, sec: Int
+        if let f = focusedEntry(a), let i = f.nextOpenIndex {
+            entry = f; (reps, kg, sec) = (f.sets[i].reps, f.sets[i].weightKg, f.sets[i].durationS)
+        } else if let f = focusedEntry(a), f.plannedCount == 0 {
+            entry = f; (reps, kg, sec) = a.suggestion(for: f.id, log: log)
+        } else if let f = focusedEntry(a), let n = a.nextEntry(after: f.id), let i = n.nextOpenIndex {
+            entry = n; (reps, kg, sec) = (n.sets[i].reps, n.sets[i].weightKg, n.sets[i].durationS)
+        } else if let n = a.nextOpen {
+            entry = n.entry; (reps, kg, sec) = (n.entry.sets[n.index].reps, n.entry.sets[n.index].weightKg, n.entry.sets[n.index].durationS)
+        } else { return nil }
+        let ex = exercise(entry.exerciseID)
+        let set = LoggedSet(exerciseID: entry.exerciseID, date: .now, reps: reps, weightKg: kg, durationS: sec)
+        let what = reps > 0 || sec > 0 ? ": " + Fmt.set(set, ex, unit) : ""
+        let label = entry.item.map { $0.label + ". " } ?? ""
         return label + (ex?.name ?? "Übung") + what
     }
 
