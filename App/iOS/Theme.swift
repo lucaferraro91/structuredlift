@@ -61,17 +61,18 @@ struct WebList<Content: View>: View {
 
 /// Abschnitts-Überschrift wie die Beschriftungen der Website: Barlow Condensed, Grossbuchstaben, gesperrt.
 struct Hdr: View {
-    let text: String
-    init(_ text: String) { self.text = text }
+    let text: Text
+    init(_ key: LocalizedStringKey) { text = Text(key) }
+    init(verbatim: String) { text = Text(verbatim) }
     var body: some View {
-        Text(text.uppercased()).font(Theme.heading(.footnote, bold: false)).tracking(1.4).foregroundStyle(Theme.muted)
+        text.textCase(.uppercase).font(Theme.heading(.footnote, bold: false)).tracking(1.4).foregroundStyle(Theme.muted)
     }
 }
 
 struct WebSection<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder var content: Content
-    init(_ title: String, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
     var body: some View { Section { content } header: { Hdr(title) } }
 }
 
@@ -128,7 +129,7 @@ struct AboutView: View {
     }
     private var license: String {
         Bundle.main.url(forResource: "LICENSE", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-            ?? "Lizenztext nicht gefunden."
+            ?? L("Lizenztext nicht gefunden.")
     }
     var body: some View {
         WebList {

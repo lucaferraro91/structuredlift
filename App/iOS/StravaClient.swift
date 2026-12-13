@@ -8,6 +8,8 @@ import StructuredliftCore
 
 @MainActor @Observable
 final class StravaClient {
+    /// Wörter im Strava-Text in der Sprache der App.
+    static var words: StravaActivity.Words { .init(sets: L("Sätze"), volume: L("Volumen"), activity: L("Krafttraining")) }
     private(set) var token: StravaToken?
     private(set) var busy = false
     /// Hochgeladene Trainings: Training-ID → Strava-Aktivität.
@@ -27,9 +29,9 @@ final class StravaClient {
         case notConnected, server(Int, String?), badResponse
         var errorDescription: String? {
             switch self {
-            case .notConnected: "Nicht mit Strava verbunden."
-            case .server(let code, let msg): "Strava antwortet mit Fehler \(code)" + (msg.map { ": \($0)" } ?? ".")
-            case .badResponse: "Unerwartete Antwort von Strava."
+            case .notConnected: L("Nicht mit Strava verbunden.")
+            case .server(let code, let msg): L("Strava antwortet mit Fehler \(code)") + (msg.map { ": \($0)" } ?? ".")
+            case .badResponse: L("Unerwartete Antwort von Strava.")
             }
         }
     }
@@ -80,7 +82,7 @@ final class StravaClient {
     }
 
     private func uploadManual(_ w: Workout, log: TrainingLog, unit: WeightUnit) async throws -> Int {
-        let body = StravaActivity.formBody(StravaActivity.formFields(w, in: log, unit: unit))
+        let body = StravaActivity.formBody(StravaActivity.formFields(w, in: log, unit: unit, words: Self.words))
         var (status, data) = try await post(body: body, token: try await validToken())
         if status == 401 {   // abgelaufen oder widerrufen: einmal erneuern und nochmals
             let t = try await refresh(force: true)
@@ -96,7 +98,7 @@ final class StravaClient {
                             heartRate: [StravaFile.HeartRate], kcal: Double?) async throws -> Int {
         let file = StravaFile.tcx(w, heartRate: heartRate, kcal: kcal)
         let boundary = "structuredlift-\(UUID().uuidString)"
-        let body = StravaFile.multipart(fields: StravaFile.uploadFields(w, in: log, unit: unit), file: file,
+        let body = StravaFile.multipart(fields: StravaFile.uploadFields(w, in: log, unit: unit, words: Self.words), file: file,
                                         filename: "structuredlift.tcx", boundary: boundary)
         func send(_ t: StravaToken) async throws -> (Int, Data) {
             var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/uploads")!)
@@ -124,7 +126,7 @@ final class StravaClient {
             tries += 1
         }
         guard let activity = up.activityID ?? up.duplicateOf else {
-            throw Failure.server(0, up.error ?? "Strava hat die Datei noch nicht verarbeitet – später nochmals versuchen.")
+            throw Failure.server(0, up.error ?? L("Strava hat die Datei noch nicht verarbeitet – später nochmals versuchen."))
         }
         // Sportart (aus der Datei «Workout») auf Krafttraining setzen; Fehler hier sind nicht schlimm
         var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/activities/\(activity)")!)
@@ -163,7 +165,7 @@ final class StravaClient {
             // Zugriff in Strava widerrufen: Verbindung lokal ebenfalls lösen
             token = nil
             Keychain.delete()
-            throw Failure.server(code, m ?? "Bitte in den Einstellungen neu mit Strava verbinden.")
+            throw Failure.server(code, m ?? L("Bitte in den Einstellungen neu mit Strava verbinden."))
         }
     }
 

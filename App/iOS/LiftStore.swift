@@ -15,6 +15,8 @@ final class LiftStore {
     private(set) var loaded = false
     private(set) var busy = false
     var message: String?
+    /// Meldung ist eine Erfolgsmeldung (Häkchen statt Warnsymbol).
+    var messageOK = false
 
     var unit: WeightUnit {
         didSet { UserDefaults.standard.set(unit.rawValue, forKey: "unit") }
@@ -67,7 +69,7 @@ final class LiftStore {
     var watchState: WatchState? {
         guard let a = active else { return nil }
         let entry = focusedEntry(a) ?? a.nextOpen?.entry
-        let current = entry.map { e in (e.item.map { $0.label + ". " } ?? "") + (exercise(e.exerciseID)?.name ?? "Übung") }
+        let current = entry.map { e in (e.item.map { $0.label + ". " } ?? "") + (exercise(e.exerciseID)?.name ?? L("Übung")) }
         return WatchState(title: a.name, exercise: current, setsDone: a.doneCount, setsTotal: a.setCount,
                           restEnd: rest.end, next: nextText)
     }
@@ -93,7 +95,7 @@ final class LiftStore {
         // Neue Installation (weder Trainings noch Pläne gespeichert): Übungsliste und Startpläne mitgeben
         if result == nil && plansData == nil && active == nil {
             apply(StarterContent.log())
-            plans = StarterContent.plans()
+            plans = StarterContent.plans(german: appIsGerman)
             savePlans()
             await save()
         }
@@ -115,7 +117,7 @@ final class LiftStore {
         let secured = url.startAccessingSecurityScopedResource()
         defer { if secured { url.stopAccessingSecurityScopedResource() } }
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-            message = "Import fehlgeschlagen: Die Datei liess sich nicht lesen."; return
+            message = L("Import fehlgeschlagen: Die Datei liess sich nicht lesen."); messageOK = false; return
         }
         await importCSV(text: text, replace: replace)
     }
@@ -131,15 +133,16 @@ final class LiftStore {
         }.value
         switch parsed {
         case .failure(let e):
-            message = "Import fehlgeschlagen: \(Self.describe(e))"
+            message = L("Import fehlgeschlagen: \(Self.describe(e))"); messageOK = false
         case .success(let (imported, rows, skipped)):
             let before = replace ? 0 : log.workouts.count
             let merged = replace ? imported : Self.merge(log, imported)
             apply(merged)
             await save()
             let added = merged.workouts.count - before
-            message = "Importiert: \(Fmt.int(rows)) Sätze in \(Fmt.int(added)) Trainings, \(Fmt.int(imported.exercises.count)) Übungen"
-                + (skipped > 0 ? " – \(skipped) Zeilen übersprungen." : ".")
+            message = L("Importiert: \(Fmt.int(rows)) Sätze in \(Fmt.int(added)) Trainings, \(Fmt.int(imported.exercises.count)) Übungen")
+                + (skipped > 0 ? L(" – \(skipped) Zeilen übersprungen.") : ".")
+            messageOK = true
         }
     }
 
@@ -210,16 +213,17 @@ final class LiftStore {
         let secured = url.startAccessingSecurityScopedResource()
         defer { if secured { url.stopAccessingSecurityScopedResource() } }
         guard let text = try? String(contentsOf: url, encoding: .utf8) else {
-            message = "Pläne-Import fehlgeschlagen: Die Datei liess sich nicht lesen."; return
+            message = L("Pläne-Import fehlgeschlagen: Die Datei liess sich nicht lesen."); messageOK = false; return
         }
         importPlans(text: text)
     }
 
     func importPlans(text: String) {
         let parsed = HeavySetRoutines.parse(text)
-        guard !parsed.isEmpty else { message = "Keine Pläne gefunden – Zeilen mit «## Name» fehlen."; return }
+        guard !parsed.isEmpty else { message = L("Keine Pläne gefunden – Zeilen mit «## Name» fehlen."); messageOK = false; return }
         let (added, replaced) = plans.merge(parsed)
-        message = "Pläne importiert: \(added) neu" + (replaced > 0 ? ", \(replaced) ersetzt." : ".")
+        message = L("Pläne importiert: \(added) neu") + (replaced > 0 ? L(", \(replaced) ersetzt.") : ".")
+        messageOK = true
     }
 
     /// Was steht in einem eingefügten Text? Pläne erkennt man an Zeilen «## Name», sonst wird es als Trainings-CSV versucht.
@@ -267,7 +271,7 @@ final class LiftStore {
         let set = LoggedSet(exerciseID: entry.exerciseID, date: .now, reps: reps, weightKg: kg, durationS: sec)
         let what = reps > 0 || sec > 0 ? ": " + Fmt.set(set, ex, unit) : ""
         let label = entry.item.map { $0.label + ". " } ?? ""
-        return label + (ex?.name ?? "Übung") + what
+        return label + (ex?.name ?? L("Übung")) + what
     }
 
     /// Training speichern (nur erledigte Sätze). Gibt das gespeicherte Training zurück.
@@ -373,7 +377,7 @@ final class LiftStore {
                 return true
             } catch { return false }
         }.value
-        if !ok { message = "Speichern fehlgeschlagen – bitte nochmals versuchen." }
+        if !ok { message = L("Speichern fehlgeschlagen – bitte nochmals versuchen."); messageOK = false }
     }
 
     private func apply(_ l: TrainingLog) {
@@ -407,16 +411,23 @@ final class LiftStore {
 
     private static func describe(_ e: Error) -> String {
         switch e {
-        case HeavySetCSV.ImportError.empty: "Die Datei ist leer."
-        case HeavySetCSV.ImportError.missingColumn(let c): "Spalte «\(c)» fehlt – ist das eine Trainings-CSV?"
-        default: "Die Datei liess sich nicht lesen."
+        case HeavySetCSV.ImportError.empty: L("Die Datei ist leer.")
+        case HeavySetCSV.ImportError.missingColumn(let c): L("Spalte «\(c)» fehlt – ist das eine Trainings-CSV?")
+        default: L("Die Datei liess sich nicht lesen.")
         }
     }
 }
 
-/// Zahlen, Gewichte, Daten wie in der Schweiz (Punkt als Dezimalzeichen, ’ als Tausendertrennung).
+/// Übersetzter Text für Stellen, die einen String brauchen (Meldungen, Namen); Übersetzungen in Localizable.xcstrings.
+func L(_ v: String.LocalizationValue) -> String { String(localized: v) }
+
+/// Läuft die App auf Deutsch (sonst Englisch)?
+let appIsGerman = Bundle.main.preferredLocalizations.first == "de"
+
+/// Zahlen, Gewichte, Daten: auf Deutsch wie in der Schweiz (Punkt als Dezimalzeichen, ’ als Tausendertrennung),
+/// auf Englisch im Format des iPhones.
 enum Fmt {
-    static let ch = Locale(identifier: "de_CH")
+    static let ch = appIsGerman ? Locale(identifier: "de_CH") : Locale.current
     static func int(_ v: Int) -> String { v.formatted(.number.locale(ch)) }
     static func num(_ v: Double, digits: Int = 1) -> String { v.formatted(.number.precision(.fractionLength(0...digits)).locale(ch)) }
     static func weight(_ kg: Double, _ unit: WeightUnit) -> String { "\(num(unit.fromKg(kg))) \(unit.rawValue)" }
@@ -440,7 +451,7 @@ enum Fmt {
         if ex?.isTimed == true || (s.reps == 0 && s.durationS > 0) {
             return s.weightKg > 0 ? "\(weight(s.weightKg, unit)) · \(s.durationS) s" : "\(s.durationS) s"
         }
-        if s.reps == 0 && s.weightKg > 0 { return "\(weight(s.weightKg, unit)) – nicht geschafft" }
+        if s.reps == 0 && s.weightKg > 0 { return L("\(weight(s.weightKg, unit)) – nicht geschafft") }
         return s.weightKg > 0 ? "\(weight(s.weightKg, unit)) × \(s.reps)" : "× \(s.reps)"
     }
 }

@@ -362,9 +362,12 @@ D. Facepulls, 3 sets, 15-15 reps
         return TrainingLog(exercises: names.map { Exercise(name: $0, isTimed: timedExercises.contains($0)) })
     }
 
-    public static func plans() -> PlanLibrary {
+    /// `german`: Ordner und Name des Ganzkörper-Plans auf Deutsch («Standard / Ganzkörper»), sonst «Basics / Full Body».
+    public static func plans(german: Bool = true) -> PlanLibrary {
         var lib = PlanLibrary()
-        lib.merge(HeavySetRoutines.parse(plansText))
+        var text = plansText
+        if !german { text = text.replacingOccurrences(of: "## Ganzkörper\n/Standard\n", with: "## Full Body\n/Basics\n") }
+        lib.merge(HeavySetRoutines.parse(text))
         return lib
     }
 }

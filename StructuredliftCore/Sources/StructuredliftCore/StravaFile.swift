@@ -73,10 +73,11 @@ public enum StravaFile {
     }
 
     /// Felder zum Upload: Name, Beschreibung mit den Sätzen, Dateityp, eigene ID.
-    public static func uploadFields(_ w: Workout, in log: TrainingLog, unit: WeightUnit = .kg) -> [(String, String)] {
+    public static func uploadFields(_ w: Workout, in log: TrainingLog, unit: WeightUnit = .kg,
+                                    words: StravaActivity.Words = .init()) -> [(String, String)] {
         [("data_type", "tcx"),
-         ("name", w.name.isEmpty ? "Krafttraining" : w.name),
-         ("description", StravaActivity.description(w, in: log, unit: unit)),
+         ("name", w.name.isEmpty ? words.activity : w.name),
+         ("description", StravaActivity.description(w, in: log, unit: unit, words: words)),
          ("external_id", "structuredlift-\(w.id.uuidString.lowercased()).tcx")]
     }
 

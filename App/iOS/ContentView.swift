@@ -66,7 +66,7 @@ struct WeekSummary: View {
 
 /// Grosse Zahl mit kleiner Beschriftung darunter (wie die Kennzahlen der Website).
 struct Fact: View {
-    let value: String, label: String
+    let value: String, label: LocalizedStringKey
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(Theme.heading(.title3)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)

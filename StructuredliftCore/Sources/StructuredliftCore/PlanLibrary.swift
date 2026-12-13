@@ -79,7 +79,11 @@ public struct PlanLibrary: Codable, Sendable, Equatable {
 
 extension RoutineItem {
     /// Vorgabe als Text: «1 × 5+ @ 85 %», «3 × 8–12», «frei».
-    public var prescription: String {
+    /// Vorgabe als Text, «frei» ohne Vorgabe.
+    public var prescription: String { prescriptionIfAny ?? "frei" }
+
+    /// Vorgabe als Text («3 × 5 @ 85 %»), nil ohne Vorgabe (die App setzt dann ihr eigenes Wort ein).
+    public var prescriptionIfAny: String? {
         var s = ""
         if let n = sets { s += "\(n) × " }
         if let a = repsMin {
@@ -89,6 +93,6 @@ extension RoutineItem {
             let p = (i * 1000).rounded() / 10
             s += (s.isEmpty ? "" : " ") + "@ " + (p == p.rounded() ? "\(Int(p))" : "\(p)") + " %"
         }
-        return s.isEmpty ? "frei" : s
+        return s.isEmpty ? nil : s
     }
 }

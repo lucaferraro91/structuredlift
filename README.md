@@ -42,3 +42,13 @@ Das Skript baut iPhone- und Watch-App, setzt die Build-Nummer (Anzahl Commits) u
 Nach 10–30 Minuten ist der Build in der TestFlight-App; die Watch-App kommt mit.
 Alternativ in Xcode: Ziel «Any iOS Device», Product → Archive, dann Distribute App → App Store Connect.
 Neue Versionsnummer (z. B. 0.2.0): `MARKETING_VERSION` in `project.yml`.
+
+## Sprachen
+
+Deutsch (Quelle) und Englisch. Texte stehen auf Deutsch im Code; Übersetzungen in `App/iOS/Localizable.xcstrings`,
+`App/Watch/Localizable.xcstrings` und `InfoPlist.xcstrings` (Health-Hinweise). Xcode trägt neue Texte beim Bauen
+selbst in den Katalog ein – dort dann die englische Übersetzung ergänzen.
+- In SwiftUI (`Text("…")`, `Button("…")`, `Hdr("…")`) wird ein Text-Literal automatisch übersetzt.
+- Wo ein `String` gebraucht wird (Meldungen, Namen), `L("…")` verwenden. Dynamische Namen (Übungen, Pläne) mit
+  `Hdr(verbatim:)` bzw. `Text(variable)` – die werden nicht übersetzt.
+- Mengen nicht als `"\(n) \(n == 1 ? "Satz" : "Sätze")"` bauen, sondern `n == 1 ? "1 Satz" : "\(n) Sätze"`.

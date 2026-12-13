@@ -15,6 +15,9 @@ settings:
     CURRENT_PROJECT_VERSION: "1"   # Build-Nummer; scripts/testflight.sh setzt sie beim Hochladen automatisch
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 69LHGF95XX   # Team «Luca Ferraro» (Apple Developer Program)
+    # Sprachen: Deutsch (Quelle) und Englisch – Übersetzungen in Localizable.xcstrings / InfoPlist.xcstrings
+    SWIFT_EMIT_LOC_STRINGS: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 packages:
   StructuredliftCore:
     path: StructuredliftCore
@@ -50,6 +53,7 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [de, en]
         UIAppFonts: [barlow-400.ttf, barlow-500.ttf, barlow-600.ttf, barlow-700.ttf, barlowcond-600.ttf, barlowcond-700.ttf]
         # Nur Standard-Verschlüsselung (HTTPS) – spart die Exportfrage bei jedem TestFlight-Upload
         ITSAppUsesNonExemptEncryption: false
@@ -71,6 +75,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [de, en]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.structuredride.structuredlift.watchkitapp

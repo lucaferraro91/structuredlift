@@ -36,7 +36,7 @@ struct ExerciseLogger: View {
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
                 logCard(w, entry, ex)
                 // Unten: Pause / Verlauf / Rekorde (scrollt)
-                Picker("Anzeige", selection: $tab) { ForEach(Insight.allCases) { Text($0.rawValue).tag($0) } }
+                Picker("Anzeige", selection: $tab) { ForEach(Insight.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
                     .pickerStyle(.segmented)
                 bottom(w, ex)
             }
@@ -155,7 +155,7 @@ struct ExerciseLogger: View {
                 InputBox(title: "Satz") {
                     Text("\((entry.nextOpenIndex ?? entry.sets.count) + 1)").font(Theme.heading(.title2)).monospacedDigit()
                 }
-                InputBox(title: store.unit.rawValue) { NumberField(value: $weight, decimals: true, focus: $focus, id: weightID, width: 66) }
+                InputBox(title: LocalizedStringKey(store.unit.rawValue)) { NumberField(value: $weight, decimals: true, focus: $focus, id: weightID, width: 66) }
                 InputBox(title: ex.isTimed ? "Sek." : "Wdh.") { NumberField(value: $reps, decimals: false, focus: $focus, id: repsID, width: 46) }
                 Button { logTapped(entry, ex) } label: {
                     Text("LOGGEN").font(Theme.heading(.headline)).foregroundStyle(Theme.accentText)
@@ -270,7 +270,7 @@ struct ExerciseLogger: View {
         guard let t = target, t.isPlanned, !ex.isTimed else { return nil }
         var parts: [String] = []
         let dr = s.reps - (t.targetReps ?? s.reps)
-        if dr != 0 { parts.append(dr > 0 ? "+\(dr) Wdh." : "−\(-dr) Wdh.") }
+        if dr != 0 { parts.append(dr > 0 ? L("+\(dr) Wdh.") : L("−\(-dr) Wdh.")) }
         let dw = store.unit.fromKg(s.weightKg) - store.unit.fromKg(t.targetWeightKg ?? s.weightKg)
         if abs(dw) > 0.01 { parts.append((dw > 0 ? "+" : "−") + Fmt.num(abs(dw)) + " " + store.unit.rawValue) }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
@@ -285,16 +285,16 @@ struct ExerciseLogger: View {
     }
 
     private func entryTitle(_ e: ActiveWorkout.Entry) -> String {
-        (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? "Übung")
+        (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? L("Übung"))
     }
 
     private func progressLine(_ e: ActiveWorkout.Entry) -> String {
-        if e.plannedCount == 0 { return e.doneCount == 0 ? "Noch kein Satz" : "\(e.doneCount) \(e.doneCount == 1 ? "Satz" : "Sätze") geloggt" }
-        return e.isComplete ? "Erledigt" : "\(e.doneCount) von \(e.plannedCount) Sätzen"
+        if e.plannedCount == 0 { return e.doneCount == 0 ? L("Noch kein Satz") : e.doneCount == 1 ? L("1 Satz geloggt") : L("\(e.doneCount) Sätze geloggt") }
+        return e.isComplete ? L("Erledigt") : L("\(e.doneCount) von \(e.plannedCount) Sätzen")
     }
 
     private func targetLine(_ e: ActiveWorkout.Entry, _ ex: Exercise) -> String {
-        guard let item = e.item else { return "Ohne Vorgabe" }
+        guard let item = e.item else { return L("Ohne Vorgabe") }
         var s = item.prescription
         if let w = e.sets.first(where: \.isPlanned)?.targetWeightKg, w > 0 { s += " = " + Fmt.weight(w, store.unit) }
         return s
@@ -335,7 +335,7 @@ struct EntryList: View {
     @State private var picking = false
 
     static func title(_ e: ActiveWorkout.Entry, _ store: LiftStore) -> String {
-        (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? "Übung")
+        (e.item.map { $0.label + ". " } ?? "") + (store.exercise(e.exerciseID)?.name ?? L("Übung"))
     }
 
     var body: some View {
@@ -385,10 +385,10 @@ struct EntryList: View {
 
     private func row(_ e: ActiveWorkout.Entry, isNext: Bool) -> some View {
         let (icon, status): (String, String) =
-            e.skipped ? ("forward.end", "übersprungen")
-            : e.isComplete ? ("checkmark.circle.fill", e.plannedCount > 0 ? "erledigt" : "\(e.doneCount) \(e.doneCount == 1 ? "Satz" : "Sätze")")
-            : e.doneCount > 0 ? ("circle.lefthalf.filled", "\(e.doneCount) von \(e.plannedCount) Sätzen")
-            : isNext ? ("play.circle.fill", "als Nächstes") : ("circle", "offen")
+            e.skipped ? ("forward.end", L("übersprungen"))
+            : e.isComplete ? ("checkmark.circle.fill", e.plannedCount > 0 ? L("erledigt") : e.doneCount == 1 ? L("1 Satz") : L("\(e.doneCount) Sätze"))
+            : e.doneCount > 0 ? ("circle.lefthalf.filled", L("\(e.doneCount) von \(e.plannedCount) Sätzen"))
+            : isNext ? ("play.circle.fill", L("als Nächstes")) : ("circle", L("offen"))
         return HStack(spacing: 12) {
             Image(systemName: e.id == currentID ? "arrow.right.circle.fill" : icon)
                 .font(.title2)
@@ -479,7 +479,7 @@ struct HeartBadge: View {
 }
 
 struct InputBox<Content: View>: View {
-    let title: String
+    let title: LocalizedStringKey
     @ViewBuilder let content: Content
     var body: some View {
         VStack(spacing: 2) {

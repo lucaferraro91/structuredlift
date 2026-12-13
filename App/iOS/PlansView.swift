@@ -50,7 +50,7 @@ struct PlanBrowser: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(f).font(Theme.heading(.headline))
                                     let n = store.plans.itemCount(in: path + [f])
-                                    Text("\(n) \(n == 1 ? "Eintrag" : "Einträge")").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+                                    Text(n == 1 ? "1 Eintrag" : "\(n) Einträge").font(Theme.text(.caption)).foregroundStyle(Theme.muted)
                                 }
                             } icon: { Image(systemName: "folder.fill").foregroundStyle(Theme.accent) }
                         }
@@ -81,7 +81,7 @@ struct PlanBrowser: View {
                                 Button { editing = r } label: { Label("Bearbeiten", systemImage: "pencil") }
                             }
                     }
-                } header: { if !path.isEmpty { Hdr(path.last!) } }
+                } header: { if !path.isEmpty { Hdr(verbatim: path.last!) } }
             }
             if folders.isEmpty && plans.isEmpty {
                 Section {
@@ -93,7 +93,7 @@ struct PlanBrowser: View {
                 }
             }
         }
-        .navigationTitle(path.last ?? "Training")
+        .navigationTitle(path.last ?? L("Training"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -107,7 +107,7 @@ struct PlanBrowser: View {
                         let t = items.first
                         Task { @MainActor in
                             if LiftStore.kind(of: t) == .plans { store.importPlans(text: t!) }
-                            else { store.message = "In der Zwischenablage sind keine Pläne (Zeilen mit «## Name»)." }
+                            else { store.message = L("In der Zwischenablage sind keine Pläne (Zeilen mit «## Name»)."); store.messageOK = false }
                         }
                     }
                     .labelStyle(.iconOnly)
@@ -156,7 +156,7 @@ struct PlanBrowser: View {
         // Freies Training: erst die erste Übung wählen, dann direkt loggen
         .sheet(isPresented: $pickingFree) {
             ExercisePicker(store: store) { id in
-                var w = ActiveWorkout(name: "Freies Training", start: .now)
+                var w = ActiveWorkout(name: L("Freies Training"), start: .now)
                 w.add(id)
                 store.start(w)
                 store.openActive()
@@ -179,7 +179,7 @@ struct PlanBrowser: View {
         .safeAreaInset(edge: .bottom) {
             if let m = store.message, path.isEmpty {
                 HStack(alignment: .top) {
-                    Label(m, systemImage: m.hasPrefix("Pläne importiert") ? "checkmark.circle" : "exclamationmark.triangle")
+                    Label(m, systemImage: store.messageOK ? "checkmark.circle" : "exclamationmark.triangle")
                         .font(Theme.text(.subheadline))
                     Spacer()
                     Button { store.message = nil } label: { Image(systemName: "xmark") }.accessibilityLabel("Hinweis schliessen")
@@ -259,7 +259,7 @@ struct PlanItemRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.exerciseName).font(Theme.heading(.headline))
                 HStack(spacing: 6) {
-                    Text(item.prescription).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
+                    Text(item.prescriptionIfAny ?? L("frei")).font(Theme.text(.subheadline)).foregroundStyle(Theme.muted)
                     if let pct = item.intensity {
                         if let tm = ex?.trainingMaxKg {
                             Text("· " + Fmt.weight(Rounding.roundKg(tm * pct, unit: store.unit), store.unit)).font(Theme.text(.subheadline, .semibold))
@@ -305,13 +305,13 @@ struct PlanEditor: View {
                 }
             }
             .environment(\.editMode, .constant(.active))
-            .navigationTitle(plan.name.isEmpty ? "Neuer Plan" : plan.name)
+            .navigationTitle(plan.name.isEmpty ? L("Neuer Plan") : plan.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Sichern") {
-                        if plan.name.trimmingCharacters(in: .whitespaces).isEmpty { plan.name = "Plan" }
+                        if plan.name.trimmingCharacters(in: .whitespaces).isEmpty { plan.name = L("Plan") }
                         store.plans.upsert(plan)
                         dismiss()
                     }
@@ -320,7 +320,7 @@ struct PlanEditor: View {
             .sheet(isPresented: $pickingExercise) {
                 ExercisePicker(store: store) { id in
                     let next = nextLetter()
-                    plan.items.append(RoutineItem(group: next, exerciseName: store.exercise(id)?.name ?? "Übung", sets: 3, repsMin: 8, repsMax: 8))
+                    plan.items.append(RoutineItem(group: next, exerciseName: store.exercise(id)?.name ?? L("Übung"), sets: 3, repsMin: 8, repsMax: 8))
                     editingItem = plan.items.count - 1
                 }
             }
@@ -383,7 +383,7 @@ struct ItemEditor: View {
                         }
                     }
                 } footer: {
-                    Text(hasSets ? "Vorgabe: \(item.prescription)" : "Ohne Vorgabe: Sätze werden frei geloggt (z. B. Aufwärmen).")
+                    Text(hasSets ? "Vorgabe: \(item.prescriptionIfAny ?? L("frei"))" : "Ohne Vorgabe: Sätze werden frei geloggt (z. B. Aufwärmen).")
                 }
             }
             .scrollContentBackground(.hidden)

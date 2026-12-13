@@ -79,12 +79,12 @@ final class RestTimer {
         center.removePendingNotificationRequests(withIdentifiers: [Self.id])
         center.removeDeliveredNotifications(withIdentifiers: [Self.id])
         guard let end, end > .now else { return }
-        let body = next.map { "Nächster Satz – \($0)" } ?? "Weiter geht’s."
+        let body = next.map { L("Nächster Satz – \($0)") } ?? L("Weiter geht’s.")
         Task {
             // Beim ersten Mal fragt iOS um Erlaubnis; ohne Erlaubnis läuft der Timer trotzdem in der App.
             guard (try? await center.requestAuthorization(options: [.alert, .sound])) == true else { return }
             let content = UNMutableNotificationContent()
-            content.title = "Pause vorbei"
+            content.title = L("Pause vorbei")
             content.body = body
             content.sound = .default
             let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, end.timeIntervalSinceNow), repeats: false)

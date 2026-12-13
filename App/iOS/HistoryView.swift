@@ -43,9 +43,9 @@ struct HistoryView: View {
                         }
                     } header: {
                         HStack {
-                            Hdr(g.title)
+                            Hdr(verbatim: g.title)
                             Spacer()
-                            Text("\(g.workouts.count) \(g.workouts.count == 1 ? "Training" : "Trainings")")
+                            Text(g.workouts.count == 1 ? "1 Training" : "\(g.workouts.count) Trainings")
                                 .font(Theme.text(.caption)).foregroundStyle(Theme.muted).textCase(nil)
                         }
                     }
@@ -63,7 +63,7 @@ extension View {
     func deleteWorkoutDialog(store: LiftStore, workout: Binding<Workout?>, onDeleted: @escaping () -> Void = {}) -> some View {
         confirmationDialog("Training löschen?", isPresented: Binding(get: { workout.wrappedValue != nil }, set: { if !$0 { workout.wrappedValue = nil } }),
                            titleVisibility: .visible, presenting: workout.wrappedValue) { w in
-            Button("«\(w.name.isEmpty ? "Training" : w.name)» löschen", role: .destructive) {
+            Button("«\(w.name.isEmpty ? L("Training") : w.name)» löschen", role: .destructive) {
                 Task { await store.deleteWorkout(w.id); onDeleted() }
             }
             Button("Abbrechen", role: .cancel) {}
@@ -80,7 +80,7 @@ struct WorkoutRow: View {
         let s = Metrics.summary(workout, in: store.log)
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text(workout.name.isEmpty ? "Training" : workout.name).font(Theme.heading(.headline)).lineLimit(1)
+                Text(workout.name.isEmpty ? L("Training") : workout.name).font(Theme.heading(.headline)).lineLimit(1)
                 Spacer()
                 Text(Fmt.date(workout.start)).font(Theme.text(.caption)).foregroundStyle(Theme.muted)
             }
@@ -129,7 +129,7 @@ struct WorkoutDetail: View {
                             Label("Verlauf von \(ex.name)", systemImage: "chart.xyaxis.line").font(Theme.text(.subheadline))
                         }
                     }
-                } header: { Hdr(ex?.name ?? "Übung") }
+                } header: { Hdr(verbatim: ex?.name ?? L("Übung")) }
             }
             StravaSection(store: store, workout: workout)
             if store.workouts.contains(where: { $0.id == workout.id }) {
@@ -138,7 +138,7 @@ struct WorkoutDetail: View {
                 }
             }
         }
-        .navigationTitle(workout.name.isEmpty ? "Training" : workout.name)
+        .navigationTitle(workout.name.isEmpty ? L("Training") : workout.name)
         .navigationBarTitleDisplayMode(.inline)
         .deleteWorkoutDialog(store: store, workout: $deleting) {
             if store.lastSaved?.id == workout.id { store.lastSaved = nil } else { dismiss() }

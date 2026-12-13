@@ -25,7 +25,7 @@ struct ExercisesView: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(ex.name).font(Theme.heading(.headline))
                                 if let u = store.usage[ex.id] {
-                                    Text("\(u.sessions) \(u.sessions == 1 ? "Training" : "Trainings") · zuletzt \(Fmt.shortDate(u.last))")
+                                    Text(u.sessions == 1 ? "1 Training · zuletzt \(Fmt.shortDate(u.last))" : "\(u.sessions) Trainings · zuletzt \(Fmt.shortDate(u.last))")
                                         .font(Theme.text(.caption)).foregroundStyle(Theme.muted)
                                 }
                             }
@@ -91,7 +91,7 @@ struct ExerciseSettingsSection: View {
         Section {
             Button { tmText = exercise.trainingMaxKg.map { Fmt.num(store.unit.fromKg($0)) } ?? ""; editingTM = true } label: {
                 LabeledContent("Training Max") {
-                    Text(exercise.trainingMaxKg.map { Fmt.weight($0, store.unit) } ?? "nicht gesetzt")
+                    Text(exercise.trainingMaxKg.map { Fmt.weight($0, store.unit) } ?? L("nicht gesetzt"))
                         .foregroundStyle(exercise.trainingMaxKg == nil ? Theme.muted : Theme.text)
                 }
             }
@@ -152,7 +152,7 @@ struct ExerciseProgress: View {
         let window = window(span, page)
         let first = sessions.last?.date
         VStack(alignment: .leading, spacing: 10) {
-            Picker("Wert", selection: $metric) { ForEach(Metric.allCases) { Text($0.rawValue).tag($0) } }
+            Picker("Wert", selection: $metric) { ForEach(Metric.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
                 .pickerStyle(.segmented)
             if compact {
                 HStack(spacing: 4) {
@@ -161,7 +161,7 @@ struct ExerciseProgress: View {
                             .disabled(first.map { $0 >= window.lowerBound } ?? true)
                             .accessibilityLabel("Früherer Zeitraum")
                     }
-                    Text(span.pages ? title(window) : span.rawValue).font(Theme.heading(.subheadline)).monospacedDigit().foregroundStyle(Theme.text)
+                    Text(span.pages ? title(window) : L(String.LocalizationValue(span.rawValue))).font(Theme.heading(.subheadline)).monospacedDigit().foregroundStyle(Theme.text)
                     if span.pages {
                         Button { page -= 1 } label: { Image(systemName: "chevron.right").frame(width: 32, height: 28) }
                             .disabled(page == 0)
@@ -172,11 +172,11 @@ struct ExerciseProgress: View {
                         HeartBadge(health: h).padding(.trailing, 10)
                     }
                     Menu {
-                        Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
+                        Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
                     } label: {
-                        Label(span.rawValue, systemImage: "calendar").font(Theme.heading(.subheadline))
+                        Label(LocalizedStringKey(span.rawValue), systemImage: "calendar").font(Theme.heading(.subheadline))
                     }
-                    .accessibilityLabel("Zeitraum: \(span.rawValue)")
+                    .accessibilityLabel("Zeitraum: \(L(String.LocalizationValue(span.rawValue)))")
                 }
                 .buttonStyle(.plain).foregroundStyle(Theme.accent)
             } else if span.pages {
@@ -193,7 +193,7 @@ struct ExerciseProgress: View {
                 }
                 .buttonStyle(.plain).foregroundStyle(Theme.accent)
             }
-            ProgressChart(points: points(sessions, window), unit: store.unit, label: metric.rawValue,
+            ProgressChart(points: points(sessions, window), unit: store.unit, label: L(String.LocalizationValue(metric.rawValue)),
                           isWeight: metric != .reps, domain: span.pages ? window : nil, height: height)
                 .gesture(DragGesture(minimumDistance: 30).onEnded { g in
                     guard span.pages, abs(g.translation.width) > abs(g.translation.height) else { return }
@@ -205,7 +205,7 @@ struct ExerciseProgress: View {
                     .font(Theme.text(.caption)).foregroundStyle(Theme.muted)
             }
             if !compact {
-                Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text($0.rawValue).tag($0) } }
+                Picker("Zeitraum", selection: $span) { ForEach(Span.allCases) { Text(LocalizedStringKey($0.rawValue)).tag($0) } }
                     .pickerStyle(.segmented)
             }
         }
@@ -229,7 +229,7 @@ struct ExerciseProgress: View {
 
     private func title(_ w: Range<Date>) -> String {
         if span == .year { return String(Calendar.current.component(.year, from: w.lowerBound)) }
-        let f = Date.FormatStyle.dateTime.month(.abbreviated).year(.twoDigits).locale(Locale(identifier: "de_CH"))
+        let f = Date.FormatStyle.dateTime.month(.abbreviated).year(.twoDigits).locale(Fmt.ch)
         return "\(w.lowerBound.formatted(f)) – \(w.upperBound.addingTimeInterval(-86_400).formatted(f))"
     }
 
@@ -342,7 +342,7 @@ struct ProgressChart: View {
     private func axisDate(_ d: Date) -> String {
         let span = (domain?.upperBound ?? points.last?.date ?? d).timeIntervalSince(domain?.lowerBound ?? points.first?.date ?? d)
         let f: Date.FormatStyle = span < 200 * 86_400 ? .dateTime.day().month(.abbreviated) : .dateTime.month(.abbreviated).year(.twoDigits)
-        return d.formatted(f.locale(Locale(identifier: "de_CH")))
+        return d.formatted(f.locale(Fmt.ch))
     }
 
     private func valueText(_ p: Point) -> String {
@@ -353,7 +353,7 @@ struct ProgressChart: View {
     private func pointDate(_ d: Date) -> String {
         let monthly = points.count > 1 && points.allSatisfy { Calendar.current.component(.day, from: $0.date) == 1 }
         let f: Date.FormatStyle = monthly ? .dateTime.month(.abbreviated).year() : .dateTime.day().month(.abbreviated).year()
-        return d.formatted(f.locale(Locale(identifier: "de_CH")))
+        return d.formatted(f.locale(Fmt.ch))
     }
 
     private func nearest(to d: Date) -> Point? {
@@ -368,18 +368,18 @@ struct ProgressChart: View {
         } else {
             Chart {
                 ForEach(points) { p in
-                    LineMark(x: .value("Datum", p.date), y: .value(label, v(p)))
+                    LineMark(x: .value(L("Datum"), p.date), y: .value(label, v(p)))
                         .foregroundStyle(Theme.accent)
                         .interpolationMethod(.monotone)
                     if points.count <= 120 {
-                        PointMark(x: .value("Datum", p.date), y: .value(label, v(p)))
+                        PointMark(x: .value(L("Datum"), p.date), y: .value(label, v(p)))
                             .foregroundStyle(Theme.accent).symbolSize(16)
                     }
                 }
                 if let sel {
-                    RuleMark(x: .value("Datum", sel.date)).foregroundStyle(Theme.muted.opacity(0.6))
+                    RuleMark(x: .value(L("Datum"), sel.date)).foregroundStyle(Theme.muted.opacity(0.6))
                         .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                    PointMark(x: .value("Datum", sel.date), y: .value(label, v(sel)))
+                    PointMark(x: .value(L("Datum"), sel.date), y: .value(label, v(sel)))
                         .foregroundStyle(Theme.text).symbolSize(70)
                         .annotation(position: .top, alignment: .center, spacing: 6,
                                     overflowResolution: .init(x: .fit(to: .chart), y: .fit(to: .chart))) {
@@ -393,7 +393,7 @@ struct ProgressChart: View {
                         }
                 }
                 if let best, sel == nil || sel!.date != best.date {
-                    PointMark(x: .value("Datum", best.date), y: .value(label, v(best)))
+                    PointMark(x: .value(L("Datum"), best.date), y: .value(label, v(best)))
                         .foregroundStyle(Theme.text).symbolSize(60)
                         .annotation(position: .top, alignment: .center) {
                             HStack(spacing: 3) {

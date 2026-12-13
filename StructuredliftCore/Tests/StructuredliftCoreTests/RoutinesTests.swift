@@ -99,3 +99,9 @@ D. Pallof Press, 3 sets, 10-10 reps
     #expect(log.exercise(named: "Plank")?.isTimed == true)
     #expect(log.workouts.isEmpty)
 }
+
+@Test func starterContentEnglish() {
+    let p = StarterContent.plans(german: false)
+    #expect(p.subfolders(of: []) == ["Basics", "531 First Set Last"])
+    #expect(p.routines.first?.name == "Full Body")
+}

@@ -28,9 +28,9 @@ struct SettingsView: View {
         } catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin {
             return
         } catch StravaAuth.CallbackError.missingScope {
-            stravaError = "Bitte beim Verbinden «Aktivitäten hochladen» erlauben."
+            stravaError = L("Bitte beim Verbinden «Aktivitäten hochladen» erlauben.")
         } catch StravaAuth.CallbackError.denied {
-            stravaError = "Strava-Zugriff wurde abgelehnt."
+            stravaError = L("Strava-Zugriff wurde abgelehnt.")
         } catch {
             stravaError = error.localizedDescription
         }
@@ -102,12 +102,12 @@ struct SettingsView: View {
                         ShareLink(item: exportURL) { Label("CSV teilen oder sichern", systemImage: "square.and.arrow.up") }
                     } else {
                         Button {
-                            do { exportURL = try store.exportCSV() } catch { store.message = "Export fehlgeschlagen." }
+                            do { exportURL = try store.exportCSV() } catch { store.message = L("Export fehlgeschlagen."); store.messageOK = false }
                         } label: { Label("Trainings exportieren (CSV)", systemImage: "doc.text") }
                         .disabled(store.log.workouts.isEmpty)
                     }
                     if let m = store.message {
-                        Label(m, systemImage: m.hasPrefix("Importiert") || m.hasPrefix("Pläne importiert") ? "checkmark.circle" : "exclamationmark.triangle")
+                        Label(m, systemImage: store.messageOK ? "checkmark.circle" : "exclamationmark.triangle")
                             .font(Theme.text(.subheadline))
                     }
                 } header: { Hdr("Daten") } footer: {
@@ -144,7 +144,7 @@ struct SettingsView: View {
     /// Eingefügter Text: Pläne gleich übernehmen, Trainings wie beim Datei-Import (hinzufügen oder ersetzen).
     private func pasted(_ text: String?) {
         switch LiftStore.kind(of: text) {
-        case .empty: store.message = "In der Zwischenablage ist kein Text."
+        case .empty: store.message = L("In der Zwischenablage ist kein Text."); store.messageOK = false
         case .plans: store.importPlans(text: text!)
         case .trainings:
             if store.log.workouts.isEmpty { Task { await store.importCSV(text: text!, replace: true) } }

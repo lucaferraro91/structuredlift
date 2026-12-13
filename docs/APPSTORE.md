@@ -2,8 +2,8 @@
 
 Alles zum Kopieren nach App Store Connect (Meine Apps → Structuredlift). Längen sind geprüft
 (Name/Untertitel max. 30, Werbetext max. 170, Stichworte max. 100 Zeichen).
-Die App selbst ist nur Deutsch – darum ist Deutsch die Hauptsprache. Englisch ist optional:
-Es hilft beim Gefundenwerden, die Beschreibung sagt dort ehrlich, dass die App auf Deutsch ist.
+Die App gibt es auf Deutsch und Englisch (folgt der Sprache des iPhones). Hauptsprache im Store: Deutsch,
+dazu die englische Lokalisierung unten.
 
 Regeln, die hier schon eingehalten sind:
 - Keine Namen anderer Apps (Apple lehnt Konkurrenz-Namen in Text und Stichworten ab).
@@ -69,7 +69,7 @@ Erste öffentliche Version.
 
 ---
 
-## English (optional)
+## English
 
 **Name:** `Structuredlift`
 
@@ -83,7 +83,6 @@ Plan, log and track your strength training on iPhone and Apple Watch – with he
 **Description:**
 ```
 Structuredlift is a training log for strength training – fast at the gym, clear afterwards.
-Please note: the app is currently available in German only.
 
 • Big LOG button with weight and reps suggested from your plan or your last session.
 • Automatic rest timer after every set, ±15 seconds, alerts even when the iPhone is locked.
@@ -120,7 +119,7 @@ No account is required. On the "Training" tab tap "Freies Training starten", typ
 The Apple Watch app starts automatically with a workout when "Apple Watch mitstarten" is on (Einstellungen).
 Health data (heart rate, active energy) is only read during a workout and the workout is saved to Apple Health; nothing leaves the device.
 Strava upload is optional (Einstellungen → Strava) and only sends the finished workout (duration and sets as text) to the user's own Strava account.
-The app UI is German.
+The app is available in English and German (follows the device language).
 ```
 
 ---
