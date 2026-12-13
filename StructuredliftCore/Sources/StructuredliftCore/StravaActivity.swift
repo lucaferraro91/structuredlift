@@ -18,19 +18,33 @@ public enum StravaActivity {
         return r == r.rounded() ? String(Int(r)) : String(format: "%.1f", r)
     }
 
-    /// Eine Zeile pro Übung, z. B. «Deadlift 60×5, 100×3, 135×3». Zeitbasierte Sätze als «45 s».
+    /// Aufbau wie der Export von HeavySet, den Strava erkennt (Gewichte, Volumen):
+    ///
+    ///     A. Deadlift
+    ///     -----------
+    ///     1. 5 x 60 kg
+    ///     2. 3 x 100 kg
+    ///
+    /// Die Einheit steht an jedem Gewicht – ohne nimmt Strava die des Kontos (oft lb). Zeitbasierte Sätze als
+    /// «1. 45 s» bzw. «1. 45 s x 20 kg», Sätze ohne Gewicht als «1. 12 x 0 kg».
     public static func description(_ w: Workout, in log: TrainingLog, unit: WeightUnit = .kg, words: Words = Words()) -> String {
         var lines: [String] = []
-        for id in w.exerciseOrder {
+        let letters = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        for (i, id) in w.exerciseOrder.enumerated() {
             let ex = log.exercise(id)
-            let parts = w.sets.filter { $0.exerciseID == id }.map { s -> String in
-                if ex?.isTimed == true || (s.reps == 0 && s.durationS > 0) {
-                    return s.weightKg > 0 ? "\(num(unit.fromKg(s.weightKg)))×\(s.durationS) s" : "\(s.durationS) s"
-                }
-                return s.weightKg > 0 ? "\(num(unit.fromKg(s.weightKg)))×\(s.reps)" : "\(s.reps)"
+            let head = "\(i < letters.count ? String(letters[i]) : String(i + 1)). \(ex?.name ?? "?")"
+            if !lines.isEmpty { lines.append("") }
+            lines.append(head)
+            lines.append(String(repeating: "-", count: head.count))
+            let wt = { (kg: Double) in "\(num(unit.fromKg(kg))) \(unit.rawValue)" }
+            for (n, s) in w.sets.filter({ $0.exerciseID == id }).enumerated() {
+                let timed = ex?.isTimed == true || (s.reps == 0 && s.durationS > 0)
+                let set = timed ? (s.weightKg > 0 ? "\(s.durationS) s x \(wt(s.weightKg))" : "\(s.durationS) s")
+                                : "\(s.reps) x \(wt(s.weightKg))"
+                lines.append("\(n + 1). \(set)")
             }
-            lines.append("\(ex?.name ?? "?") \(parts.joined(separator: ", "))")
         }
+        lines.append("")
         let sum = Metrics.summary(w, in: log)
         lines.append("")
         lines.append("\(sum.sets) \(words.sets) · \(words.volume) \(num(unit.fromKg(sum.volumeKg))) \(unit.rawValue)")

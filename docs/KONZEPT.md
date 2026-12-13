@@ -7,7 +7,7 @@ Referenz-Screenshots (privat, nicht ins Repo): OneDrive\temp\Heavyset\IMG_0621�
 ## Ziele (was HeavySet nicht kann)
 1. **Training auf der Apple Watch starten** – statt der Apple-Fitness-App; Puls + Kalorien laufen mit.
 2. **Apple Health**: Workout «Krafttraining» mit Dauer, Puls, Energie.
-3. **Strava**: Aktivität «WeightTraining», Sätze in der Beschreibung (z. B. «Deadlift 60×5, 100×3, 135×3»).
+3. **Strava**: Aktivität «WeightTraining», Sätze in der Beschreibung im Format von HeavySet («A. Deadlift» / «1. 5 x 60 kg»), das Strava erkennt; Einheit an jedem Gewicht, sonst nimmt Strava die des Kontos.
 4. Bisherige HeavySet-Trainings übernehmen (CSV-Export von HeavySet → Import). Die bestehenden Programme werden
    **nicht** übernommen; stattdessen kann die App Programme im HeavySet-Format importieren/exportieren
    (Format liefert Luca).

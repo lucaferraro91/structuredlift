@@ -106,8 +106,25 @@ Date,Workout Name,Exercise Name,Reps,Weight (kg),Weight (lb),Notes,Duration
 @Test func stravaDescriptionAndForm() throws {
     let (log, _) = try HeavySetCSV.parse(sampleCSV, timeZone: utc)
     let d = StravaActivity.description(log.workouts[0], in: log)
-    #expect(d.hasPrefix("Deadlift 60×5, 100×3, 135×3\nPlank 45 s\nLunges 20×8\n"))
+    #expect(d.hasPrefix("""
+        A. Deadlift
+        -----------
+        1. 5 x 60 kg
+        2. 3 x 100 kg
+        3. 3 x 135 kg
+
+        B. Plank
+        --------
+        1. 45 s
+
+        C. Lunges
+        ---------
+        1. 8 x 20 kg
+
+
+        """))
     #expect(d.contains("5 Sätze · Volumen 1165 kg"))
+    #expect(StravaActivity.description(log.workouts[0], in: log, unit: .lb).hasPrefix("A. Deadlift\n-----------\n1. 5 x 132.3 lb\n"))
     let f = Dictionary(uniqueKeysWithValues: StravaActivity.formFields(log.workouts[0], in: log, timeZone: utc))
     #expect(f["sport_type"] == "WeightTraining")
     #expect(f["start_date_local"] == "2015-09-21T18:32:13")
@@ -293,5 +310,5 @@ enum XMLDocumentCheck {
     a.log(entryID: a.entries[1].id, reps: 8, weightKg: 76, at: t0.addingTimeInterval(700))
     let w = try #require(a.finished(end: t0.addingTimeInterval(800)))
     var log = TrainingLog(); log.exercises = [Exercise(id: dl, name: "Deadlift"), Exercise(id: raise, name: "Leg Raise")]
-    #expect(StravaActivity.description(w, in: log).hasPrefix("Deadlift 60×5, 100×3, 115×5\nLeg Raise 76×8\n"))
+    #expect(StravaActivity.description(w, in: log).hasPrefix("A. Deadlift\n-----------\n1. 5 x 60 kg\n2. 3 x 100 kg\n3. 5 x 115 kg\n\nB. Leg Raise\n------------\n1. 8 x 76 kg\n"))
 }
