@@ -45,9 +45,12 @@ Neue Versionsnummer (z. B. 0.2.0): `MARKETING_VERSION` in `project.yml`.
 
 ## Sprachen
 
-Deutsch (Quelle) und Englisch. Texte stehen auf Deutsch im Code; Übersetzungen in `App/iOS/Localizable.xcstrings`,
-`App/Watch/Localizable.xcstrings` und `InfoPlist.xcstrings` (Health-Hinweise). Xcode trägt neue Texte beim Bauen
-selbst in den Katalog ein – dort dann die englische Übersetzung ergänzen.
+Deutsch und Englisch. Texte stehen auf Deutsch im Code (das sind die Schlüssel); Übersetzungen in `App/iOS/Localizable.xcstrings`,
+`App/Watch/Localizable.xcstrings` und `InfoPlist.xcstrings` (Health-Hinweise). Ersatzsprache ist Englisch
+(`developmentLanguage: en`, Katalog-Quellsprache `en`): Ein Gerät auf Französisch oder Italienisch zeigt Englisch.
+Darum braucht jeder Text **beide** Einträge, `de` und `en`. Xcode trägt neue Texte beim Bauen selbst in den Katalog
+ein – dort Deutsch (meist gleich wie der Schlüssel) und Englisch ergänzen. Fehlt `de`, kann ein deutsches Gerät
+auf den englischen Text zurückfallen.
 - In SwiftUI (`Text("…")`, `Button("…")`, `Hdr("…")`) wird ein Text-Literal automatisch übersetzt.
 - Wo ein `String` gebraucht wird (Meldungen, Namen), `L("…")` verwenden. Dynamische Namen (Übungen, Pläne) mit
   `Hdr(verbatim:)` bzw. `Text(variable)` – die werden nicht übersetzt.

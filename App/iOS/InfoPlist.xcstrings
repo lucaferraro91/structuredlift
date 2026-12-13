@@ -1,26 +1,38 @@
 {
-  "sourceLanguage": "de",
-  "version": "1.0",
-  "strings": {
-    "CFBundleDisplayName": {
-      "shouldTranslate": false
+  "sourceLanguage" : "en",
+  "version" : "1.0",
+  "strings" : {
+    "CFBundleDisplayName" : {
+      "shouldTranslate" : false
     },
-    "NSHealthShareUsageDescription": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Structuredlift reads heart rate and energy of your strength workouts from Apple Health."
+    "NSHealthShareUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structuredlift liest Puls und Energie deiner Krafttrainings aus Apple Health."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structuredlift reads heart rate and energy of your strength workouts from Apple Health."
           }
         }
       }
     },
-    "NSHealthUpdateUsageDescription": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Structuredlift saves your strength workouts to Apple Health."
+    "NSHealthUpdateUsageDescription" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structuredlift speichert deine Krafttrainings als Workout in Apple Health."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structuredlift saves your strength workouts to Apple Health."
           }
         }
       }
