@@ -15,8 +15,8 @@ final class WatchWorkout {
     func demoIfRequested() {
         guard ProcessInfo.processInfo.arguments.contains("-WatchDemo") else { return }
         running = true; start = .now.addingTimeInterval(-1234); heartRate = 128; activeKcal = 212
-        state = WatchState(title: "531 Deadlift", exercise: "D. Leg Raise", setsDone: 12, setsTotal: 14,
-                           restEnd: .now.addingTimeInterval(95), next: "D. Leg Raise: 76 kg × 10")
+        state = WatchState(title: "531 Deadlift", exercise: "B. Deadlift", setsDone: 6, setsTotal: 14,
+                           restEnd: .now.addingTimeInterval(95), next: "B. Deadlift: 127.5 kg × 5")
     }
 #endif
 
