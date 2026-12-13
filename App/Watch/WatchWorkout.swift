@@ -10,6 +10,16 @@ import StructuredliftCore
 final class WatchWorkout {
     static let shared = WatchWorkout()
 
+#if DEBUG
+    /// Nur für Screenshots im Simulator: Start mit «-WatchDemo» zeigt ein laufendes Training mit Beispielwerten.
+    func demoIfRequested() {
+        guard ProcessInfo.processInfo.arguments.contains("-WatchDemo") else { return }
+        running = true; start = .now.addingTimeInterval(-1234); heartRate = 128; activeKcal = 212
+        state = WatchState(title: "531 Deadlift", exercise: "D. Leg Raise", setsDone: 12, setsTotal: 14,
+                           restEnd: .now.addingTimeInterval(95), next: "D. Leg Raise: 76 kg × 10")
+    }
+#endif
+
     private(set) var running = false
     private(set) var start: Date?
     private(set) var heartRate: Int?

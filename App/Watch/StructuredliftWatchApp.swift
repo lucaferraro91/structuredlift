@@ -12,6 +12,9 @@ enum WTheme {
 @main
 struct StructuredliftWatchApp: App {
     @WKApplicationDelegateAdaptor(WatchAppDelegate.self) var appDelegate
+#if DEBUG
+    init() { WatchWorkout.shared.demoIfRequested() }
+#endif
     var body: some Scene {
         WindowGroup {
             WatchHome(w: WatchWorkout.shared)
@@ -62,6 +65,8 @@ struct WatchHome: View {
                             .padding(.top, 6)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 8)   // runde Ecken schneiden sonst den Rand ab (z. B. «12 / 14 Sätze» unten links)
+                    .padding(.bottom, 12)
                 }
             }
             .confirmationDialog("Training beenden?", isPresented: $confirmEnd) {
