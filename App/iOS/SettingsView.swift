@@ -59,11 +59,14 @@ struct SettingsView: View {
                         Toggle("Nach dem Speichern hochladen", isOn: Bindable(store.strava).autoUpload)
                         Button("Strava trennen", role: .destructive) { confirmDisconnect = true }
                     } else {
-                        Button { Task { await connectStrava() } } label: {
-                            HStack {
-                                Label("Mit Strava verbinden", systemImage: "link")
-                                if store.strava.busy { Spacer(); ProgressView() }
+                        // Offizieller «Connect with Strava»-Knopf (Strava-Markenvorgaben: unverändert, mind. 48 pt hoch)
+                        HStack {
+                            Button { Task { await connectStrava() } } label: {
+                                Image("StravaConnect").resizable().scaledToFit().frame(height: 48)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Mit Strava verbinden")
+                            if store.strava.busy { Spacer(); ProgressView() }
                         }
                         .disabled(store.strava.busy)
                     }
