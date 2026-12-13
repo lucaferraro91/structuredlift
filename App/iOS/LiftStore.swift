@@ -88,12 +88,20 @@ final class LiftStore {
         }.value
         if let result { apply(result) }
         if let data = try? Data(contentsOf: activeFile) { active = try? JSONDecoder().decode(ActiveWorkout.self, from: data) }
-        if let data = try? Data(contentsOf: plansFile), let p = try? JSONDecoder().decode(PlanLibrary.self, from: data) { plans = p }
+        let plansData = try? Data(contentsOf: plansFile)
+        if let plansData, let p = try? JSONDecoder().decode(PlanLibrary.self, from: plansData) { plans = p }
+        // Neue Installation (weder Trainings noch Pläne gespeichert): Übungsliste und Startpläne mitgeben
+        if result == nil && plansData == nil && active == nil {
+            apply(StarterContent.log())
+            plans = StarterContent.plans()
+            savePlans()
+            await save()
+        }
         loaded = true
         #if DEBUG
         // Test im Simulator: xcrun simctl launch … -importCSV /Pfad/zum/heavyset-export.csv (nur wenn noch leer)
         if log.workouts.isEmpty, let p = UserDefaults.standard.string(forKey: "importCSV") {
-            await importCSV(URL(fileURLWithPath: p), replace: true)
+            await importCSV(URL(fileURLWithPath: p), replace: false)   // Startübungen behalten
         }
         if plans.routines.isEmpty, let p = UserDefaults.standard.string(forKey: "importPlans") {
             importPlans(URL(fileURLWithPath: p))

@@ -84,3 +84,18 @@ D. Pallof Press, 3 sets, 10-10 reps
     #expect(main.map(\.amrap) == [false, false, true, false, false, false, false, false])
     #expect(r[0].items[4].plannedSets(trainingMaxKg: 160).allSatisfy { $0.weightKg == 0 })   // ohne Prozent
 }
+
+@Test func starterContent() {
+    let p = StarterContent.plans()
+    #expect(p.routines.count == 17)
+    #expect(p.subfolders(of: []) == ["Standard", "531 First Set Last"])
+    #expect(p.subfolders(of: ["531 First Set Last"]) == ["Week 1", "Week 2", "Week 3", "Deload"])
+    let w3 = p.routines.first { $0.folder == ["531 First Set Last", "Week 3"] && $0.name == "531 Squat" }!
+    #expect(w3.items[2].amrap && w3.items[2].repsMin == 1 && w3.items[2].intensity == 0.95)
+    let log = StarterContent.log()
+    let names = Set(log.exercises.map { $0.name.lowercased() })
+    #expect(names.count == log.exercises.count)                       // keine doppelten
+    for r in p.routines { for i in r.items { #expect(names.contains(i.exerciseName.lowercased())) } }
+    #expect(log.exercise(named: "Plank")?.isTimed == true)
+    #expect(log.workouts.isEmpty)
+}
