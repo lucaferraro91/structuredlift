@@ -62,10 +62,11 @@ DEINE DATEN
 Kraft,Gym,Fitness,Hantel,Logbuch,Workout,Sätze,Wiederholungen,1RM,Bankdrücken,Kniebeuge,Kreuzheben
 ```
 
-**Neu in dieser Version** (erste Version):
+**Neu in dieser Version** (0.1.1):
 ```
-Erste öffentliche Version.
+Strava: Die Sätze stehen jetzt im bekannten Format mit Einheit («1. 5 x 60 kg»). So erkennt Strava Gewichte und Volumen richtig – auch wenn dein Strava-Konto auf Pfund eingestellt ist.
 ```
+(0.1.0: Erste öffentliche Version.)
 
 ---
 
@@ -91,6 +92,11 @@ Structuredlift is a training log for strength training – fast at the gym, clea
 • Progress charts over years: max weight, estimated 1RM, volume. Rep-max records.
 • Optional upload to Strava with all sets in the description.
 • No account, no ads, no analytics. Your data stays on your iPhone. CSV import and export.
+```
+
+**What's New** (0.1.1):
+```
+Strava: sets now use the familiar format with units ("1. 5 x 60 kg"), so Strava reads weights and volume correctly – even if your Strava account uses pounds.
 ```
 
 **Keywords** (89):
