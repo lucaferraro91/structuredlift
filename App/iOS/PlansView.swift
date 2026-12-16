@@ -16,8 +16,13 @@ struct PlanBrowser: View {
     @State private var editing: Routine?
     @State private var replacing: Routine?
     @State private var pickingFree = false
+    @State private var copyingFolder: String?
+    @State private var replacingIn: Routine?
+    @State private var replaceOld: String?
 
-    var body: some View {
+    var body: some View { copyAndReplace(main) }
+
+    @ViewBuilder private var main: some View {
         let folders = store.plans.subfolders(of: path)
         let plans = store.plans.routines(in: path)
         WebList {
@@ -57,9 +62,12 @@ struct PlanBrowser: View {
                         .swipeActions {
                             Button(role: .destructive) { deleting = f } label: { Label("Löschen", systemImage: "trash") }
                             Button { folderName = f; renaming = f } label: { Label("Umbenennen", systemImage: "pencil") }
+                            Button { store.plans.duplicateFolder(path + [f], suffix: L("Kopie")) } label: { Label("Duplizieren", systemImage: "plus.square.on.square") }
                         }
                         .contextMenu {
                             Button { folderName = f; renaming = f } label: { Label("Umbenennen", systemImage: "pencil") }
+                            Button { store.plans.duplicateFolder(path + [f], suffix: L("Kopie")) } label: { Label("Duplizieren", systemImage: "plus.square.on.square") }
+                            Button { copyingFolder = f } label: { Label("Kopieren nach …", systemImage: "folder.badge.plus") }
                             Button(role: .destructive) { deleting = f } label: { Label("Löschen", systemImage: "trash") }
                         }
                     }
@@ -74,11 +82,15 @@ struct PlanBrowser: View {
                         .foregroundStyle(Theme.text)
                         .contextMenu {
                             Button { editing = r } label: { Label("Bearbeiten", systemImage: "pencil") }
+                            Button { store.plans.duplicate(r.id, suffix: L("Kopie")) } label: { Label("Duplizieren", systemImage: "plus.square.on.square") }
+                            Button { replacingIn = r } label: { Label("Übung ersetzen …", systemImage: "arrow.left.arrow.right") }
+                                .disabled(r.items.isEmpty)
                             Button(role: .destructive) { deletingPlan = r } label: { Label("Löschen", systemImage: "trash") }
                         }
                             .swipeActions {
                                 Button(role: .destructive) { deletingPlan = r } label: { Label("Löschen", systemImage: "trash") }
                                 Button { editing = r } label: { Label("Bearbeiten", systemImage: "pencil") }
+                                Button { store.plans.duplicate(r.id, suffix: L("Kopie")) } label: { Label("Duplizieren", systemImage: "plus.square.on.square") }
                             }
                     }
                 } header: { if !path.isEmpty { Hdr(verbatim: path.last!) } }
@@ -207,6 +219,33 @@ struct ClipboardPaste: View {
 }
 
 extension PlanBrowser {
+    /// Dialoge für «Kopieren nach …» und «Übung ersetzen» (eigene Funktion, damit der Compiler body schafft).
+    fileprivate func copyAndReplace<V: View>(_ v: V) -> some View {
+        v
+        // Ordner samt Inhalt in einen anderen Ordner kopieren
+        .sheet(item: Binding(get: { copyingFolder.map(NameBox.init) }, set: { copyingFolder = $0?.name })) { box in
+            FolderTargetPicker(store: store, source: path + [box.name]) { target in
+                store.plans.duplicateFolder(path + [box.name], into: target, suffix: L("Kopie"))
+            }
+        }
+        // Übung ersetzen: erst wählen, welche Übung im Plan, dann die neue
+        .confirmationDialog("Welche Übung in «\(replacingIn?.name ?? "")» ersetzen?",
+                            isPresented: Binding(get: { replacingIn != nil && replaceOld == nil }, set: { _ in }),
+                            titleVisibility: .visible) {
+            ForEach(replacingIn.map(uniqueNames) ?? [], id: \.self) { n in
+                Button { replaceOld = n } label: { Text(verbatim: n) }
+            }
+            Button("Abbrechen", role: .cancel) { replacingIn = nil }
+        } message: { Text("Sätze, Wiederholungen und Intensität bleiben, nur die Übung wechselt.") }
+        .sheet(isPresented: Binding(get: { replaceOld != nil }, set: { if !$0 { replaceOld = nil; replacingIn = nil } })) {
+            ExercisePicker(store: store, title: "Ersetzen durch") { id in
+                if let r = replacingIn, let old = replaceOld, let new = store.exercise(id)?.name {
+                    store.plans.replaceExercise(in: r.id, old, with: new)
+                }
+            }
+        }
+    }
+
     /// Plan antippen startet das Training direkt (ohne Vorschau). Läuft schon dasselbe, geht es dorthin.
     fileprivate func startTapped(_ r: Routine) {
         if let a = store.active {
@@ -219,6 +258,35 @@ extension PlanBrowser {
 }
 
 struct ShareItem: Identifiable { let url: URL; var id: URL { url } }
+struct NameBox: Identifiable { let name: String; var id: String { name } }
+
+/// Ziel für «Kopieren nach …»: oberste Ebene oder ein Ordner (nicht der Ordner selbst oder einer darin).
+struct FolderTargetPicker: View {
+    let store: LiftStore
+    let source: [String]
+    let onPick: ([String]) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let targets = [[String]()] + store.plans.allFolders.filter { !($0.count >= source.count && Array($0.prefix(source.count)) == source) }
+        NavigationStack {
+            WebList {
+                Section {
+                    ForEach(targets, id: \.self) { f in
+                        Button { onPick(f); dismiss() } label: {
+                            Label(f.isEmpty ? L("Oberste Ebene") : f.joined(separator: " › "), systemImage: f.isEmpty ? "tray.full" : "folder")
+                        }
+                        .foregroundStyle(Theme.text)
+                    }
+                } footer: { Text("Der Ordner wird mit allen Unterordnern und Plänen kopiert.") }
+            }
+            .navigationTitle("Kopieren nach")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
+        }
+        .tint(Theme.accent)
+    }
+}
 
 struct ShareSheet: UIViewControllerRepresentable {
     let url: URL
@@ -280,6 +348,7 @@ struct PlanEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pickingExercise = false
     @State private var editingItem: Int?
+    @State private var replacingItem: Int?
 
     var body: some View {
         NavigationStack {
@@ -296,6 +365,9 @@ struct PlanEditor: View {
                 Section {
                     ForEach(Array(plan.items.enumerated()), id: \.offset) { i, item in
                         Button { editingItem = i } label: { PlanItemRow(store: store, item: item).foregroundStyle(Theme.text) }
+                            .contextMenu {
+                                Button { replacingItem = i } label: { Label("Übung ersetzen …", systemImage: "arrow.left.arrow.right") }
+                            }
                     }
                     .onDelete { plan.items.remove(atOffsets: $0) }
                     .onMove { plan.items.move(fromOffsets: $0, toOffset: $1) }
@@ -322,6 +394,14 @@ struct PlanEditor: View {
                     let next = nextLetter()
                     plan.items.append(RoutineItem(group: next, exerciseName: store.exercise(id)?.name ?? L("Übung"), sets: 3, repsMin: 8, repsMax: 8))
                     editingItem = plan.items.count - 1
+                }
+            }
+            // gleiche Übung im ganzen Plan ersetzen (Vorgaben bleiben)
+            .sheet(item: Binding(get: { replacingItem.map(IndexBox.init) }, set: { replacingItem = $0?.i })) { box in
+                ExercisePicker(store: store, title: "Ersetzen durch") { id in
+                    guard box.i < plan.items.count, let new = store.exercise(id)?.name else { return }
+                    let old = plan.items[box.i].exerciseName
+                    for j in plan.items.indices where plan.items[j].exerciseName.caseInsensitiveCompare(old) == .orderedSame { plan.items[j].exerciseName = new }
                 }
             }
             .sheet(item: Binding(get: { editingItem.map(IndexBox.init) }, set: { editingItem = $0?.i })) { box in

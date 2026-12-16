@@ -105,3 +105,70 @@ D. Pallof Press, 3 sets, 10-10 reps
     #expect(p.subfolders(of: []) == ["Basics", "531 First Set Last"])
     #expect(p.routines.first?.name == "Full Body")
 }
+
+@Suite struct DuplicateTests {
+    func lib() -> PlanLibrary {
+        PlanLibrary(routines: [
+            Routine(name: "Deadlift", folder: ["531", "Week 1"], items: [RoutineItem(group: "A", exerciseName: "Deadlift", sets: 5, repsMin: 5),
+                                                                       RoutineItem(group: "B", exerciseName: "Pull-ups", sets: 3, repsMin: 8, repsMax: 12),
+                                                                       RoutineItem(group: "C", exerciseName: "pull-ups", sets: 2, repsMin: 10)], heavySetID: "x"),
+            Routine(name: "Bench", folder: ["531", "Week 1", "Extra"]),
+            Routine(name: "Squat", folder: ["531", "Week 2"]),
+        ], folders: [["531", "Week 1", "Leer"]])
+    }
+
+    @Test func duplicateNestedFolder() throws {
+        var l = lib()
+        let d0 = l.duplicateFolder(["531", "Week 1"])
+        let dest = try #require(d0)
+        #expect(dest == ["531", "Week 1 Kopie"])
+        #expect(l.subfolders(of: ["531"]) == ["Week 1", "Week 1 Kopie", "Week 2"])
+        #expect(l.routines(in: dest).map(\.name) == ["Deadlift"])
+        #expect(l.routines(in: dest + ["Extra"]).map(\.name) == ["Bench"])
+        #expect(l.allFolders.contains(dest + ["Leer"]))
+        // neue Kennungen, Original unverändert
+        #expect(l.routines(in: dest)[0].id != l.routines(in: ["531", "Week 1"])[0].id)
+        #expect(l.routines(in: dest)[0].heavySetID == nil)
+        #expect(l.routines.count == 5)
+        // zweite Kopie bekommt eine Nummer
+        #expect(l.duplicateFolder(["531", "Week 1"]) == ["531", "Week 1 Kopie 2"])
+    }
+
+    @Test func duplicateTopFolderAndInto() {
+        var l = lib()
+        #expect(l.duplicateFolder(["531"]) == ["531 Kopie"])
+        #expect(l.subfolders(of: []) == ["531", "531 Kopie"])
+        #expect(l.routines.filter { $0.folder.first == "531 Kopie" }.count == 3)
+        // in einen anderen Ordner: Name bleibt, wenn dort frei
+        #expect(l.duplicateFolder(["531", "Week 2"], into: ["531 Kopie", "Week 1"]) == ["531 Kopie", "Week 1", "Week 2"])
+        // die Ebenen darüber behalten ihre Reihenfolge
+        #expect(l.subfolders(of: ["531 Kopie"]) == ["Week 1", "Week 2"])
+        #expect(l.subfolders(of: []) == ["531", "531 Kopie"])
+        #expect(l.subfolders(of: ["531 Kopie", "Week 1"]) == ["Leer", "Extra", "Week 2"])
+        // nie einen Ordner, den es nicht (mehr) gibt
+        #expect(l.duplicateFolder(["gibt es nicht"]) == nil)
+        // nie in sich selbst
+        #expect(l.duplicateFolder(["531"], into: ["531", "Week 1"]) == nil)
+        // leerer Ordner lässt sich auch kopieren
+        #expect(l.duplicateFolder(["531", "Week 1", "Leer"]) == ["531", "Week 1", "Leer Kopie"])
+    }
+
+    @Test func duplicateRoutine() throws {
+        var l = lib()
+        let orig = l.routines[0]
+        let c0 = l.duplicate(orig.id, suffix: "Copy")
+        let c = try #require(c0)
+        #expect(c.name == "Deadlift Copy" && c.folder == orig.folder && c.items == orig.items && c.id != orig.id)
+        #expect(l.routines[1].id == c.id)
+        #expect(l.duplicate(orig.id, suffix: "Copy")?.name == "Deadlift Copy 2")
+    }
+
+    @Test func replaceExercise() {
+        var l = lib()
+        let id = l.routines[0].id
+        #expect(l.replaceExercise(in: id, "Pull-ups", with: "Lat Pulldown") == 2)
+        let items = l.routines[0].items
+        #expect(items.map(\.exerciseName) == ["Deadlift", "Lat Pulldown", "Lat Pulldown"])
+        #expect(items[1].sets == 3 && items[1].repsMax == 12 && items[2].repsMin == 10)
+    }
+}

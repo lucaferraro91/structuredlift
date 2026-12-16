@@ -628,6 +628,7 @@ struct RestButton: View {
 /// Übung wählen (zuletzt trainierte zuerst) oder neu anlegen.
 struct ExercisePicker: View {
     let store: LiftStore
+    var title: LocalizedStringKey = "Übung hinzufügen"
     let onPick: (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
@@ -660,7 +661,7 @@ struct ExercisePicker: View {
                 }
             }
             .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Übung suchen oder neu anlegen")
-            .navigationTitle("Übung hinzufügen")
+            .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Abbrechen") { dismiss() } } }
         }

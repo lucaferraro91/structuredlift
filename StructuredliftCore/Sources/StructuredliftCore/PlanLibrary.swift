@@ -52,6 +52,69 @@ public struct PlanLibrary: Codable, Sendable, Equatable {
         routines.removeAll { Self.has($0.folder, prefix: path) }
     }
 
+    /// Alle Ordner unter `path` in Anzeigereihenfolge (Ordner vor seinen Unterordnern).
+    func ordered(_ path: [String]) -> [[String]] {
+        subfolders(of: path).flatMap { [path + [$0]] + ordered(path + [$0]) }
+    }
+
+    /// Freier Name neben den Geschwistern: «Week 1 Kopie», «Week 1 Kopie 2» …
+    static func freeName(_ base: String, suffix: String, taken: [String]) -> String {
+        let lower = Set(taken.map { $0.lowercased() })
+        var n = "\(base) \(suffix)", i = 2
+        while lower.contains(n.lowercased()) { n = "\(base) \(suffix) \(i)"; i += 1 }
+        return n
+    }
+
+    /// Ordner samt allen Unterordnern und Plänen kopieren, nach `parent` (ohne Angabe: neben das Original).
+    /// Die Kopie bekommt einen freien Namen; Pläne bekommen neue Kennungen. Gibt den Pfad der Kopie zurück.
+    @discardableResult
+    public mutating func duplicateFolder(_ path: [String], into parent: [String]? = nil, suffix: String = "Kopie") -> [String]? {
+        guard let name = path.last, allFolders.contains(path) else { return nil }   // nur vorhandene Ordner
+        let target = parent ?? Array(path.dropLast())
+        // nicht in sich selbst kopieren
+        if Self.has(target, prefix: path) { return nil }
+        let siblings = subfolders(of: target)
+        let newName = siblings.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) ? Self.freeName(name, suffix: suffix, taken: siblings) : name
+        let dest = target + [newName]
+        func move(_ f: [String]) -> [String] { dest + f.dropFirst(path.count) }
+        // Ganze Ordnerreihenfolge festhalten und die Kopie an ihrer Stelle einfügen:
+        // neben dem Original direkt danach, sonst am Ende des Zielordners. Andere Ebenen bleiben, wie sie sind.
+        var tree = ordered([])
+        let copy = [dest] + ordered(path).map(move)
+        let anchor = target == Array(path.dropLast()) ? path : target
+        let at = (tree.lastIndex { Self.has($0, prefix: anchor) && !anchor.isEmpty }.map { $0 + 1 }) ?? tree.count
+        tree.insert(contentsOf: copy, at: at)
+        folders = tree
+        for r in routines where Self.has(r.folder, prefix: path) {
+            var c = r; c.id = UUID(); c.folder = move(r.folder); c.heavySetID = nil
+            routines.append(c)
+        }
+        return dest
+    }
+
+    /// Plan kopieren (gleicher Ordner, direkt nach dem Original, Name «… Kopie»). Gibt die Kopie zurück.
+    @discardableResult
+    public mutating func duplicate(_ id: UUID, suffix: String = "Kopie") -> Routine? {
+        guard let i = routines.firstIndex(where: { $0.id == id }) else { return nil }
+        var c = routines[i]
+        c.id = UUID(); c.heavySetID = nil
+        c.name = Self.freeName(c.name, suffix: suffix, taken: routines(in: c.folder).map(\.name))
+        routines.insert(c, at: i + 1)
+        return c
+    }
+
+    /// In einem Plan eine Übung durch eine andere ersetzen – alle Zeilen dieser Übung, Sätze/Wdh./% bleiben.
+    /// Gibt die Anzahl ersetzter Zeilen zurück.
+    @discardableResult
+    public mutating func replaceExercise(in id: UUID, _ old: String, with new: String) -> Int {
+        guard let i = routines.firstIndex(where: { $0.id == id }) else { return 0 }
+        var n = 0
+        for j in routines[i].items.indices where routines[i].items[j].exerciseName.caseInsensitiveCompare(old) == .orderedSame {
+            routines[i].items[j].exerciseName = new; n += 1
+        }
+        return n
+    }
+
     /// Plan speichern (gleiche Kennung = ersetzen, sonst anhängen).
     public mutating func upsert(_ r: Routine) {
         if let i = routines.firstIndex(where: { $0.id == r.id }) { routines[i] = r } else { routines.append(r) }

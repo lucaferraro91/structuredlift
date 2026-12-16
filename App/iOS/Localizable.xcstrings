@@ -1082,6 +1082,22 @@
         }
       }
     },
+    "Der Ordner wird mit allen Unterordnern und Plänen kopiert." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner wird mit allen Unterordnern und Plänen kopiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The folder is copied with all its subfolders and plans."
+          }
+        }
+      }
+    },
     "Die App verwendet **Barlow** und **Barlow Condensed** – wie structuredride.com. Copyright 2017 The Barlow Project Authors. Lizenz: SIL Open Font License 1.1." : {
       "localizations" : {
         "de" : {
@@ -1142,6 +1158,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This folder is empty. Use + to add a subfolder or plan."
+          }
+        }
+      }
+    },
+    "Duplizieren" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplizieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Duplicate"
           }
         }
       }
@@ -1222,6 +1254,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Done"
+          }
+        }
+      }
+    },
+    "Ersetzen durch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen durch"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace with"
           }
         }
       }
@@ -1686,6 +1734,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kilograms (kg)"
+          }
+        }
+      }
+    },
+    "Kopie" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        }
+      }
+    },
+    "Kopieren nach" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren nach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy to"
+          }
+        }
+      }
+    },
+    "Kopieren nach …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopieren nach …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy to …"
           }
         }
       }
@@ -2970,6 +3066,22 @@
         }
       }
     },
+    "Sätze, Wiederholungen und Intensität bleiben, nur die Übung wechselt." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sätze, Wiederholungen und Intensität bleiben, nur die Übung wechselt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sets, reps and intensity stay the same, only the exercise changes."
+          }
+        }
+      }
+    },
     "Sätze: %lld" : {
       "localizations" : {
         "de" : {
@@ -3546,6 +3658,22 @@
         }
       }
     },
+    "Welche Übung in «%@» ersetzen?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welche Übung in «%@» ersetzen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which exercise in “%@” should be replaced?"
+          }
+        }
+      }
+    },
     "Wert" : {
       "localizations" : {
         "de" : {
@@ -4028,6 +4156,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Remove exercise"
+          }
+        }
+      }
+    },
+    "Übung ersetzen …" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Übung ersetzen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace exercise …"
           }
         }
       }
