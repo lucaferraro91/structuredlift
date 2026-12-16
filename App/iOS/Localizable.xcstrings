@@ -538,6 +538,22 @@
         }
       }
     },
+    "Alle %lld Zeilen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle %lld Zeilen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All %lld rows"
+          }
+        }
+      }
+    },
     "Alle Pläne und Unterordner darin werden gelöscht. Deine Trainings im Verlauf bleiben." : {
       "localizations" : {
         "de" : {
@@ -678,6 +694,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Up next: %@"
+          }
+        }
+      }
+    },
+    "Andere Übung wählen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Übung wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose another exercise"
           }
         }
       }
@@ -2246,6 +2278,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No."
+          }
+        }
+      }
+    },
+    "Nur diese Zeile" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur diese Zeile"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only this row"
           }
         }
       }
@@ -4060,6 +4108,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "last %@"
+          }
+        }
+      }
+    },
+    "«%@» kommt %lld× im Plan vor." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» kommt %lld× im Plan vor."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” appears %lld× in this plan."
           }
         }
       }

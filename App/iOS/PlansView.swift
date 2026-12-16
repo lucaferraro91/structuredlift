@@ -405,7 +405,13 @@ struct PlanEditor: View {
                 }
             }
             .sheet(item: Binding(get: { editingItem.map(IndexBox.init) }, set: { editingItem = $0?.i })) { box in
-                if box.i < plan.items.count { ItemEditor(item: $plan.items[box.i], unit: store.unit) }
+                if box.i < plan.items.count {
+                    let old = plan.items[box.i].exerciseName
+                    ItemEditor(item: $plan.items[box.i], unit: store.unit, store: store,
+                               sameCount: plan.items.filter { $0.exerciseName.caseInsensitiveCompare(old) == .orderedSame }.count) { new in
+                        for j in plan.items.indices where plan.items[j].exerciseName.caseInsensitiveCompare(old) == .orderedSame { plan.items[j].exerciseName = new }
+                    }
+                }
             }
         }
         .tint(Theme.accent)
@@ -422,7 +428,14 @@ struct IndexBox: Identifiable { let i: Int; var id: Int { i } }
 struct ItemEditor: View {
     @Binding var item: RoutineItem
     let unit: WeightUnit
+    let store: LiftStore
+    /// Wie viele Zeilen im Plan dieselbe Übung haben (diese eingeschlossen).
+    let sameCount: Int
+    /// Alle Zeilen mit dieser Übung umstellen.
+    let replaceAll: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @State private var picking = false
+    @State private var pendingName: String?
     @State private var hasSets = true
     @State private var range = false
     @State private var usePct = false
@@ -431,7 +444,16 @@ struct ItemEditor: View {
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent("Übung", value: item.exerciseName)
+                    // Antippen: andere Übung wählen (Vorgaben bleiben)
+                    Button { picking = true } label: {
+                        HStack {
+                            Text("Übung").foregroundStyle(Theme.text)
+                            Spacer()
+                            Text(verbatim: item.exerciseName).foregroundStyle(Theme.muted)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Theme.muted)
+                        }
+                    }
+                    .accessibilityHint(Text("Andere Übung wählen"))
                     HStack {
                         Text("Bezeichnung")
                         Spacer()
@@ -471,6 +493,20 @@ struct ItemEditor: View {
             .navigationTitle(item.label + ". " + item.exerciseName)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() } } }
+            .sheet(isPresented: $picking) {
+                ExercisePicker(store: store, title: "Ersetzen durch") { id in
+                    guard let new = store.exercise(id)?.name else { return }
+                    // Kommt die Übung mehrmals vor (z. B. A1–A3, B), nachfragen; sonst direkt
+                    if sameCount > 1 { pendingName = new } else { item.exerciseName = new }
+                }
+            }
+            .confirmationDialog("«\(item.exerciseName)» kommt \(sameCount)× im Plan vor.",
+                                isPresented: Binding(get: { pendingName != nil }, set: { if !$0 { pendingName = nil } }),
+                                titleVisibility: .visible) {
+                Button("Nur diese Zeile") { if let n = pendingName { item.exerciseName = n } }
+                Button("Alle \(sameCount) Zeilen") { if let n = pendingName { replaceAll(n) } }
+                Button("Abbrechen", role: .cancel) {}
+            }
             .onAppear {
                 hasSets = item.sets != nil
                 range = !item.amrap && item.repsMax != nil && item.repsMax != item.repsMin
