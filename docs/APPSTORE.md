@@ -62,15 +62,13 @@ DEINE DATEN
 Kraft,Gym,Fitness,Hantel,Logbuch,Workout,Sätze,Wiederholungen,1RM,Bankdrücken,Kniebeuge,Kreuzheben
 ```
 
-**Neu in dieser Version** (0.1.1):
+**Neu in dieser Version** (0.1.2):
 ```
 Ordner und Pläne duplizieren: Lange drücken auf einen Ordner kopiert ihn samt Unterordnern und Plänen – daneben oder mit «Kopieren nach …» in einen anderen Ordner. Pläne lassen sich ebenso duplizieren.
 
 Übung ersetzen: Statt Klimmzügen lieber Latzug? Plan lange drücken, «Übung ersetzen …» wählen – Sätze, Wiederholungen und % bleiben.
-
-Strava: Die Sätze stehen jetzt im bekannten Format mit Einheit («1. 5 x 60 kg»). So erkennt Strava Gewichte und Volumen richtig – auch wenn dein Strava-Konto auf Pfund eingestellt ist.
 ```
-(0.1.0: Erste öffentliche Version.)
+(0.1.1: Strava – Sätze im Format «1. 5 x 60 kg» mit Einheit. 0.1.0: Erste öffentliche Version.)
 
 ---
 
@@ -98,13 +96,11 @@ Structuredlift is a training log for strength training – fast at the gym, clea
 • No account, no ads, no analytics. Your data stays on your iPhone. CSV import and export.
 ```
 
-**What's New** (0.1.1):
+**What's New** (0.1.2):
 ```
 Duplicate folders and plans: long-press a folder to copy it with all its subfolders and plans – next to it, or into another folder with "Copy to …". Plans can be duplicated the same way.
 
 Replace an exercise: rather do lat pulldowns than pull-ups? Long-press the plan, choose "Replace exercise …" – sets, reps and % stay the same.
-
-Strava: sets now use the familiar format with units ("1. 5 x 60 kg"), so Strava reads weights and volume correctly – even if your Strava account uses pounds.
 ```
 
 **Keywords** (89):
