@@ -276,6 +276,22 @@
         }
       }
     },
+    "%lld von %lld Sätzen, Rest übersprungen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Sätzen, Rest übersprungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld of %lld sets, rest skipped"
+          }
+        }
+      }
+    },
     "%lld× mit Vorgabe (Wdh. oder % vom Training Max)" : {
       "localizations" : {
         "de" : {

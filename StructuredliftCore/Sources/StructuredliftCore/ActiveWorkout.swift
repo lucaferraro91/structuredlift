@@ -56,8 +56,9 @@ public struct ActiveWorkout: Codable, Sendable, Equatable {
         self.name = name; self.start = start; self.entries = entries; self.routineID = routineID
     }
 
-    public var doneCount: Int { entries.filter { !$0.skipped }.reduce(0) { $0 + $1.doneCount } }
-    public var setCount: Int { entries.filter { !$0.skipped }.reduce(0) { $0 + max($1.sets.count, $1.doneCount) } }
+    /// Übersprungen heisst: offene Sätze fallen weg, bereits geloggte zählen weiter.
+    public var doneCount: Int { entries.reduce(0) { $0 + $1.doneCount } }
+    public var setCount: Int { entries.reduce(0) { $0 + ($1.skipped ? $1.doneCount : max($1.sets.count, $1.doneCount)) } }
 
     /// Training aus einem Plan. `exerciseIDs` gehört Zeile für Zeile zu `routine.items` (Übungen vorher auflösen/anlegen).
     /// Gewicht: Training Max × Intensität (gerundet), sonst wie beim letzten Mal.
@@ -142,9 +143,10 @@ public struct ActiveWorkout: Codable, Sendable, Equatable {
     }
 
     /// Abgeschlossenes Training: nur geloggte Sätze, Ende = letzter Satz (bzw. `end`).
+    /// Auch übersprungene Übungen geben ihre bereits geloggten Sätze weiter – nur die offenen fallen weg.
     public func finished(end: Date) -> Workout? {
         var sets: [LoggedSet] = []
-        for e in entries where !e.skipped {
+        for e in entries {
             for s in e.sets { if let t = s.doneAt {
                 sets.append(LoggedSet(exerciseID: e.exerciseID, date: t, reps: s.reps, weightKg: s.weightKg, durationS: s.durationS, note: s.note))
             } }

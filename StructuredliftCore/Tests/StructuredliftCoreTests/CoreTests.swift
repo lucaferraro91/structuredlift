@@ -211,6 +211,23 @@ func realExportImports() throws {
     #expect(try JSONDecoder().decode(ActiveWorkout.self, from: JSONEncoder().encode(a)) == a)
 }
 
+/// 2 von 3 Sätzen geloggt, Rest übersprungen: die 2 geloggten Sätze gehen trotzdem ins Training (und nach Strava).
+@Test func skippedEntryKeepsLoggedSets() throws {
+    let start = Date(timeIntervalSince1970: 1_700_000_000)
+    let ex = UUID()
+    var a = ActiveWorkout(name: "Test", start: start)
+    let planned = (0..<3).map { _ in ActiveWorkout.SetEntry(targetReps: 5, targetWeightKg: 100, reps: 5, weightKg: 100) }
+    a.entries.append(.init(exerciseID: ex, sets: planned))
+    let id = a.entries[0].id
+    a.log(entryID: id, reps: 5, weightKg: 100, at: start.addingTimeInterval(60))
+    a.log(entryID: id, reps: 4, weightKg: 100, at: start.addingTimeInterval(180))
+    a.entries[0].skipped = true
+    #expect(a.nextOpen == nil)
+    #expect(a.doneCount == 2 && a.setCount == 2)
+    let w = try #require(a.finished(end: start.addingTimeInterval(600)))
+    #expect(w.sets.map(\.reps) == [5, 4] && w.sets.allSatisfy { $0.exerciseID == ex })
+}
+
 @Test func planLibraryFolders() {
     var lib = PlanLibrary()
     let r = HeavySetRoutines.parse(routinesFixture)

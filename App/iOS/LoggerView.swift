@@ -394,7 +394,7 @@ struct EntryList: View {
 
     private func row(_ e: ActiveWorkout.Entry, isNext: Bool) -> some View {
         let (icon, status): (String, String) =
-            e.skipped ? ("forward.end", L("übersprungen"))
+            e.skipped ? ("forward.end", e.doneCount > 0 ? L("\(e.doneCount) von \(max(e.plannedCount, e.doneCount)) Sätzen, Rest übersprungen") : L("übersprungen"))
             : e.isComplete ? ("checkmark.circle.fill", e.plannedCount > 0 ? L("erledigt") : e.doneCount == 1 ? L("1 Satz") : L("\(e.doneCount) Sätze"))
             : e.doneCount > 0 ? ("circle.lefthalf.filled", L("\(e.doneCount) von \(e.plannedCount) Sätzen"))
             : isNext ? ("play.circle.fill", L("als Nächstes")) : ("circle", L("offen"))
@@ -406,7 +406,7 @@ struct EntryList: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(Self.title(e, store)).font(Theme.heading(.title3))
-                    .strikethrough(e.skipped).foregroundStyle(e.skipped ? Theme.muted : Theme.text)
+                    .strikethrough(e.skipped && e.doneCount == 0).foregroundStyle(e.skipped ? Theme.muted : Theme.text)
                 if let p = prescription(e) {
                     Text(p).font(Theme.text(.body, .medium)).foregroundStyle(Theme.text).monospacedDigit()
                 }
@@ -440,7 +440,7 @@ struct TodayRow: View {
     let ex: Exercise
 
     var body: some View {
-        let done = w.entries.filter { $0.exerciseID == ex.id && !$0.skipped }
+        let done = w.entries.filter { $0.exerciseID == ex.id }
             .flatMap { e in e.sets.filter(\.isDone).map { (e, $0) } }
             .sorted { ($0.1.doneAt ?? .distantPast) < ($1.1.doneAt ?? .distantPast) }
         if !done.isEmpty {
