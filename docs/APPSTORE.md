@@ -62,13 +62,15 @@ DEINE DATEN
 Kraft,Gym,Fitness,Hantel,Logbuch,Workout,Sätze,Wiederholungen,1RM,Bankdrücken,Kniebeuge,Kreuzheben
 ```
 
-**Neu in dieser Version** (0.1.2):
+**Neu in dieser Version** (0.1.3):
 ```
-Ordner und Pläne duplizieren: Lange drücken auf einen Ordner kopiert ihn samt Unterordnern und Plänen – daneben oder mit «Kopieren nach …» in einen anderen Ordner. Pläne lassen sich ebenso duplizieren.
+Übung wechseln per Wischen: Im Training einfach über dem Loggen-Feld nach links oder rechts wischen – die Pfeile gibt es weiterhin.
 
-Übung ersetzen: Statt Klimmzügen lieber Latzug? Plan lange drücken, «Übung ersetzen …» wählen – Sätze, Wiederholungen und % bleiben.
+Übung ersetzen, genauer: Kommt eine Übung frei (z. B. zum Aufwärmen) und strukturiert (z. B. 5/3/1 mit %) vor, kreuzt du an, welche Zeilen wechseln. Im Plan-Editor lässt sich die Übung einer Zeile auch direkt antippen und ersetzen.
+
+Neue Hilfe unter Einstellungen: Pläne erstellen, importieren und exportieren – und wie man Pläne im Texteditor schreibt.
 ```
-(0.1.1: Strava – Sätze im Format «1. 5 x 60 kg» mit Einheit. 0.1.0: Erste öffentliche Version.)
+(0.1.2: Ordner und Pläne duplizieren, Übung ersetzen. 0.1.1: Strava – Sätze im Format «1. 5 x 60 kg» mit Einheit. 0.1.0: Erste öffentliche Version.)
 
 ---
 
@@ -96,11 +98,13 @@ Structuredlift is a training log for strength training – fast at the gym, clea
 • No account, no ads, no analytics. Your data stays on your iPhone. CSV import and export.
 ```
 
-**What's New** (0.1.2):
+**What's New** (0.1.3):
 ```
-Duplicate folders and plans: long-press a folder to copy it with all its subfolders and plans – next to it, or into another folder with "Copy to …". Plans can be duplicated the same way.
+Swipe to switch exercises: during a workout, just swipe left or right over the log card – the arrows are still there.
 
-Replace an exercise: rather do lat pulldowns than pull-ups? Long-press the plan, choose "Replace exercise …" – sets, reps and % stay the same.
+More precise exercise replacement: if an exercise appears both free (e.g. warm-up) and structured (e.g. 5/3/1 with %), tick which rows should change. In the plan editor you can also tap a row's exercise to replace it directly.
+
+New help in Settings: creating, importing and exporting plans – and how to write plans in a text editor.
 ```
 
 **Keywords** (89):
