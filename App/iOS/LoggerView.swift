@@ -1,5 +1,5 @@
 // Übungsansicht im Training (ohne eigene Übersichtsseite):
-//   oben fix – Diagramm, Loggen (‹ Übung ⌄ ›, Satz, kg, Wdh., LOGGEN) mit der laufenden Satzpause daneben;
+//   oben fix – Diagramm, Loggen (‹ Übung ⌄ › oder wischen, Satz, kg, Wdh., LOGGEN) mit der laufenden Satzpause daneben;
 //   unten umschaltbar und scrollbar – Pause (±30 s, Stopp), Verlauf (antippen öffnet das Training), Rekorde.
 // In der Leiste: Puls, Optionen (Übung hinzufügen/überspringen, umbenennen, verwerfen) und «Beenden».
 import SwiftUI
@@ -168,6 +168,15 @@ struct ExerciseLogger: View {
         }
         .padding(12)
         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
+        .contentShape(Rectangle())
+        // Wischen nach links/rechts = nächste/vorherige Übung (wie die Pfeile; das Diagramm darüber blättert selbst)
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { g in
+            let dx = g.translation.width, dy = g.translation.height
+            guard abs(dx) > 60, abs(dx) > abs(dy) * 1.5 else { return }
+            focus = nil
+            step(dx < 0 ? 1 : -1, w)
+        })
+        .sensoryFeedback(.selection, trigger: entryID)
     }
 
     // MARK: Unten
@@ -629,9 +638,13 @@ struct RestButton: View {
 struct ExercisePicker: View {
     let store: LiftStore
     var title: LocalizedStringKey = "Übung hinzufügen"
-    let onPick: (UUID) -> Void
+    /// Beim Ersetzen im ganzen Plan: welche Zeilen (freie/strukturierte Sätze) – Häkchen oben, nur wenn es beide gibt.
+    var scope: ReplaceScope? = nil
+    var onPick: (UUID) -> Void = { _ in }
+    var onReplace: ((UUID, Set<SetKind>) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var search = ""
+    @State private var kinds = Set(SetKind.allCases)
 
     var body: some View {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -640,6 +653,14 @@ struct ExercisePicker: View {
             .sorted { (store.usage[$0.id]?.last ?? .distantPast) > (store.usage[$1.id]?.last ?? .distantPast) }
         NavigationStack {
             WebList {
+                if let scope, scope.free > 0 && scope.structured > 0 {
+                    Section {
+                        ScopeRow(title: "Freie Sätze", detail: "\(scope.free)× ohne Vorgabe, z. B. Aufwärmen", on: kindBinding(.free))
+                        ScopeRow(title: "Strukturierte Sätze", detail: "\(scope.structured)× mit Vorgabe (Wdh. oder % vom Training Max)", on: kindBinding(.structured))
+                    } header: { Hdr("«\(scope.old)» ersetzen in") } footer: {
+                        Text(kinds.isEmpty ? "Mindestens eine Art ankreuzen." : "Sätze, Wiederholungen und Intensität bleiben, nur die Übung wechselt.")
+                    }
+                }
                 if !q.isEmpty && store.log.exercise(named: q) == nil {
                     Section {
                         Button { pick(store.addExercise(named: q).id) } label: {
@@ -669,7 +690,43 @@ struct ExercisePicker: View {
     }
 
     private func pick(_ id: UUID) {
-        onPick(id)
+        if let onReplace { guard !kinds.isEmpty else { return }; onReplace(id, kinds) } else { onPick(id) }
         dismiss()
+    }
+
+    private func kindBinding(_ k: SetKind) -> Binding<Bool> {
+        Binding(get: { kinds.contains(k) }, set: { if $0 { kinds.insert(k) } else { kinds.remove(k) } })
+    }
+}
+
+/// Für «Übung ersetzen» im ganzen Plan: alte Übung und wie viele Zeilen davon frei bzw. strukturiert sind.
+struct ReplaceScope {
+    let old: String
+    let free: Int
+    let structured: Int
+    init(_ old: String, in items: [RoutineItem]) {
+        self.old = old
+        free = items.count(of: old, kind: .free)
+        structured = items.count(of: old, kind: .structured)
+    }
+}
+
+/// Ankreuz-Zeile (Kästchen mit/ohne Haken – Zustand über die Form, nicht nur die Farbe).
+private struct ScopeRow: View {
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    @Binding var on: Bool
+
+    var body: some View {
+        Button { on.toggle() } label: {
+            HStack(spacing: 12) {
+                Image(systemName: on ? "checkmark.square.fill" : "square").font(.title3).foregroundStyle(Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(Theme.heading(.headline)).foregroundStyle(Theme.text)
+                    Text(detail).font(Theme.text(.caption)).foregroundStyle(Theme.muted)
+                }
+            }
+        }
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 }

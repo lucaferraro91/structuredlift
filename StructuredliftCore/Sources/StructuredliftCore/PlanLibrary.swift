@@ -103,16 +103,13 @@ public struct PlanLibrary: Codable, Sendable, Equatable {
         return c
     }
 
-    /// In einem Plan eine Übung durch eine andere ersetzen – alle Zeilen dieser Übung, Sätze/Wdh./% bleiben.
-    /// Gibt die Anzahl ersetzter Zeilen zurück.
+    /// In einem Plan eine Übung durch eine andere ersetzen – alle Zeilen dieser Übung der gewählten Art
+    /// (freie und/oder strukturierte Sätze), Sätze/Wdh./% bleiben. Gibt die Anzahl ersetzter Zeilen zurück.
     @discardableResult
-    public mutating func replaceExercise(in id: UUID, _ old: String, with new: String) -> Int {
+    public mutating func replaceExercise(in id: UUID, _ old: String, with new: String,
+                                         kinds: Set<SetKind> = Set(SetKind.allCases)) -> Int {
         guard let i = routines.firstIndex(where: { $0.id == id }) else { return 0 }
-        var n = 0
-        for j in routines[i].items.indices where routines[i].items[j].exerciseName.caseInsensitiveCompare(old) == .orderedSame {
-            routines[i].items[j].exerciseName = new; n += 1
-        }
-        return n
+        return routines[i].items.replaceExercise(old, with: new, kinds: kinds)
     }
 
     /// Plan speichern (gleiche Kennung = ersetzen, sonst anhängen).
@@ -157,5 +154,32 @@ extension RoutineItem {
             s += (s.isEmpty ? "" : " ") + "@ " + (p == p.rounded() ? "\(Int(p))" : "\(p)") + " %"
         }
         return s.isEmpty ? nil : s
+    }
+}
+
+/// Art einer Planzeile: frei = ohne Vorgabe (z. B. Aufwärmen), strukturiert = mit Vorgabe für Sätze
+/// (feste Wiederholungen oder % vom Training Max, etwa 5/3/1).
+public enum SetKind: String, Hashable, Sendable, CaseIterable {
+    case free, structured
+}
+
+extension RoutineItem {
+    public var kind: SetKind { sets == nil ? .free : .structured }
+}
+
+extension Array where Element == RoutineItem {
+    /// Zeilen mit dieser Übung (Gross-/Kleinschreibung egal), optional nur einer Art.
+    public func count(of name: String, kind: SetKind? = nil) -> Int {
+        filter { $0.exerciseName.caseInsensitiveCompare(name) == .orderedSame && (kind == nil || $0.kind == kind) }.count
+    }
+
+    /// Alle Zeilen mit `old` der gewählten Arten auf `new` umstellen. Gibt die Anzahl zurück.
+    @discardableResult
+    public mutating func replaceExercise(_ old: String, with new: String, kinds: Set<SetKind> = Set(SetKind.allCases)) -> Int {
+        var n = 0
+        for j in indices where self[j].exerciseName.caseInsensitiveCompare(old) == .orderedSame && kinds.contains(self[j].kind) {
+            self[j].exerciseName = new; n += 1
+        }
+        return n
     }
 }

@@ -1,4 +1,4 @@
-// Einstellungen: Einheit, Pause, Import und Export der Trainings (CSV), Über die App.
+// Einstellungen: Einheit, Pause, Import und Export der Trainings (CSV), Hilfe, Über die App.
 import AuthenticationServices
 import SwiftUI
 import UniformTypeIdentifiers
@@ -114,6 +114,7 @@ struct SettingsView: View {
                     Text("Import: CSV mit Datum, Training, Übung, Wiederholungen und Gewicht – z. B. der Export einer anderen Trainings-App. «Einfügen» nimmt den Text aus der Zwischenablage und erkennt selbst, ob es Trainings (CSV) oder Pläne sind. Der Export hat dasselbe Format und lässt sich wieder einlesen (Sicherung, Umzug aufs neue iPhone). Alles bleibt auf diesem iPhone – keine Konten, kein Server.")
                 }
                 WebSection("App") {
+                    NavigationLink { HelpView() } label: { Label("Hilfe", systemImage: "questionmark.circle") }
                     NavigationLink { AboutView() } label: { Label("Über die App", systemImage: "info.circle") }
                 }
             }

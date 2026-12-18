@@ -171,4 +171,17 @@ D. Pallof Press, 3 sets, 10-10 reps
         #expect(items.map(\.exerciseName) == ["Deadlift", "Lat Pulldown", "Lat Pulldown"])
         #expect(items[1].sets == 3 && items[1].repsMax == 12 && items[2].repsMin == 10)
     }
+
+    @Test func replaceOnlyFreeOrStructured() {
+        // Deadlift frei zum Aufwärmen, dann 5/3/1 mit % vom Training Max
+        var items = [RoutineItem(group: "A", exerciseName: "Deadlift"),
+                     RoutineItem(group: "B", position: 1, exerciseName: "Deadlift", sets: 1, repsMin: 5, repsMax: 5, intensity: 0.65),
+                     RoutineItem(group: "B", position: 2, exerciseName: "deadlift", sets: 1, repsMin: 5, amrap: true, intensity: 0.85)]
+        #expect(items.count(of: "Deadlift", kind: .free) == 1 && items.count(of: "Deadlift", kind: .structured) == 2)
+        #expect(items.replaceExercise("Deadlift", with: "Trap Bar Deadlift", kinds: [.structured]) == 2)
+        #expect(items.map(\.exerciseName) == ["Deadlift", "Trap Bar Deadlift", "Trap Bar Deadlift"])
+        #expect(items[2].intensity == 0.85 && items[2].amrap)
+        #expect(items.replaceExercise("Deadlift", with: "RDL", kinds: [.free]) == 1)
+        #expect(items[0].exerciseName == "RDL" && items[0].sets == nil)
+    }
 }

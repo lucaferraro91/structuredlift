@@ -276,6 +276,38 @@
         }
       }
     },
+    "%lld× mit Vorgabe (Wdh. oder % vom Training Max)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× mit Vorgabe (Wdh. oder % vom Training Max)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× with target (reps or % of training max)"
+          }
+        }
+      }
+    },
+    "%lld× ohne Vorgabe, z. B. Aufwärmen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× ohne Vorgabe, z. B. Aufwärmen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld× without target, e.g. warm-up"
+          }
+        }
+      }
+    },
     "+%lld Wdh." : {
       "localizations" : {
         "de" : {
@@ -586,6 +618,22 @@
         }
       }
     },
+    "Alle freien Sätze (%lld)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle freien Sätze (%lld)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All free sets (%lld)"
+          }
+        }
+      }
+    },
     "Alle geloggten Sätze dieses Trainings gehen verloren." : {
       "localizations" : {
         "de" : {
@@ -614,6 +662,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "All planned sets are logged. Extra sets and more exercises are still possible."
+          }
+        }
+      }
+    },
+    "Alle strukturierten Sätze (%lld)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle strukturierten Sätze (%lld)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All structured sets (%lld)"
           }
         }
       }
@@ -1386,6 +1450,22 @@
         }
       }
     },
+    "Freie Sätze" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freie Sätze"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Free sets"
+          }
+        }
+      }
+    },
     "Freies Training" : {
       "localizations" : {
         "de" : {
@@ -1494,6 +1574,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Today"
+          }
+        }
+      }
+    },
+    "Hilfe" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hilfe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Help"
           }
         }
       }
@@ -1958,6 +2054,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "More"
+          }
+        }
+      }
+    },
+    "Mindestens eine Art ankreuzen." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mindestens eine Art ankreuzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tick at least one kind."
           }
         }
       }
@@ -3098,6 +3210,22 @@
         }
       }
     },
+    "Strukturierte Sätze" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strukturierte Sätze"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Structured sets"
+          }
+        }
+      }
+    },
     "Sätze" : {
       "localizations" : {
         "de" : {
@@ -4108,6 +4236,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "last %@"
+          }
+        }
+      }
+    },
+    "«%@» ersetzen in" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» ersetzen in"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replace «%@» in"
           }
         }
       }

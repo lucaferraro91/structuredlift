@@ -238,11 +238,13 @@ extension PlanBrowser {
             Button("Abbrechen", role: .cancel) { replacingIn = nil }
         } message: { Text("Sätze, Wiederholungen und Intensität bleiben, nur die Übung wechselt.") }
         .sheet(isPresented: Binding(get: { replaceOld != nil }, set: { if !$0 { replaceOld = nil; replacingIn = nil } })) {
-            ExercisePicker(store: store, title: "Ersetzen durch") { id in
+            ExercisePicker(store: store, title: "Ersetzen durch",
+                           scope: replacingIn.flatMap { r in replaceOld.map { ReplaceScope($0, in: r.items) } },
+                           onReplace: { id, kinds in
                 if let r = replacingIn, let old = replaceOld, let new = store.exercise(id)?.name {
-                    store.plans.replaceExercise(in: r.id, old, with: new)
+                    store.plans.replaceExercise(in: r.id, old, with: new, kinds: kinds)
                 }
-            }
+            })
         }
     }
 
@@ -398,18 +400,19 @@ struct PlanEditor: View {
             }
             // gleiche Übung im ganzen Plan ersetzen (Vorgaben bleiben)
             .sheet(item: Binding(get: { replacingItem.map(IndexBox.init) }, set: { replacingItem = $0?.i })) { box in
-                ExercisePicker(store: store, title: "Ersetzen durch") { id in
+                ExercisePicker(store: store, title: "Ersetzen durch",
+                               scope: box.i < plan.items.count ? ReplaceScope(plan.items[box.i].exerciseName, in: plan.items) : nil,
+                               onReplace: { id, kinds in
                     guard box.i < plan.items.count, let new = store.exercise(id)?.name else { return }
-                    let old = plan.items[box.i].exerciseName
-                    for j in plan.items.indices where plan.items[j].exerciseName.caseInsensitiveCompare(old) == .orderedSame { plan.items[j].exerciseName = new }
-                }
+                    plan.items.replaceExercise(plan.items[box.i].exerciseName, with: new, kinds: kinds)
+                })
             }
             .sheet(item: Binding(get: { editingItem.map(IndexBox.init) }, set: { editingItem = $0?.i })) { box in
                 if box.i < plan.items.count {
                     let old = plan.items[box.i].exerciseName
                     ItemEditor(item: $plan.items[box.i], unit: store.unit, store: store,
-                               sameCount: plan.items.filter { $0.exerciseName.caseInsensitiveCompare(old) == .orderedSame }.count) { new in
-                        for j in plan.items.indices where plan.items[j].exerciseName.caseInsensitiveCompare(old) == .orderedSame { plan.items[j].exerciseName = new }
+                               scope: ReplaceScope(old, in: plan.items)) { new, kinds in
+                        plan.items.replaceExercise(old, with: new, kinds: kinds)
                     }
                 }
             }
@@ -429,10 +432,11 @@ struct ItemEditor: View {
     @Binding var item: RoutineItem
     let unit: WeightUnit
     let store: LiftStore
-    /// Wie viele Zeilen im Plan dieselbe Übung haben (diese eingeschlossen).
-    let sameCount: Int
-    /// Alle Zeilen mit dieser Übung umstellen.
-    let replaceAll: (String) -> Void
+    /// Wie viele Zeilen im Plan dieselbe Übung haben (diese eingeschlossen), frei und strukturiert.
+    let scope: ReplaceScope
+    /// Alle Zeilen mit dieser Übung der gewählten Arten umstellen.
+    let replaceAll: (String, Set<SetKind>) -> Void
+    private var sameCount: Int { scope.free + scope.structured }
     @Environment(\.dismiss) private var dismiss
     @State private var picking = false
     @State private var pendingName: String?
@@ -504,7 +508,11 @@ struct ItemEditor: View {
                                 isPresented: Binding(get: { pendingName != nil }, set: { if !$0 { pendingName = nil } }),
                                 titleVisibility: .visible) {
                 Button("Nur diese Zeile") { if let n = pendingName { item.exerciseName = n } }
-                Button("Alle \(sameCount) Zeilen") { if let n = pendingName { replaceAll(n) } }
+                if scope.free > 0 && scope.structured > 0 {
+                    Button("Alle freien Sätze (\(scope.free))") { if let n = pendingName { replaceAll(n, [.free]) } }
+                    Button("Alle strukturierten Sätze (\(scope.structured))") { if let n = pendingName { replaceAll(n, [.structured]) } }
+                }
+                Button("Alle \(sameCount) Zeilen") { if let n = pendingName { replaceAll(n, Set(SetKind.allCases)) } }
                 Button("Abbrechen", role: .cancel) {}
             }
             .onAppear {
