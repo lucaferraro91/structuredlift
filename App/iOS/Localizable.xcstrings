@@ -2618,6 +2618,22 @@
         }
       }
     },
+    "Pause %lld min" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause %lld min"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rest %lld min"
+          }
+        }
+      }
+    },
     "Pause beenden" : {
       "localizations" : {
         "de" : {

@@ -66,6 +66,8 @@ Kraft,Gym,Fitness,Hantel,Logbuch,Workout,Sätze,Wiederholungen,1RM,Bankdrücken,
 ```
 Übung wechseln per Wischen: Im Training einfach über dem Loggen-Feld nach links oder rechts wischen – die Pfeile gibt es weiterhin.
 
+Satzpause schneller wählen: Knöpfe für 1, 2 und 3 Minuten; verlängern und verkürzen jetzt in 15-Sekunden-Schritten.
+
 Übung ersetzen, genauer: Kommt eine Übung frei (z. B. zum Aufwärmen) und strukturiert (z. B. 5/3/1 mit %) vor, kreuzt du an, welche Zeilen wechseln. Im Plan-Editor lässt sich die Übung einer Zeile auch direkt antippen und ersetzen.
 
 Neue Hilfe unter Einstellungen: Pläne erstellen, importieren und exportieren – und wie man Pläne im Texteditor schreibt.
@@ -101,6 +103,8 @@ Structuredlift is a training log for strength training – fast at the gym, clea
 **What's New** (0.1.3):
 ```
 Swipe to switch exercises: during a workout, just swipe left or right over the log card – the arrows are still there.
+
+Quicker rest times: buttons for 1, 2 and 3 minutes; extend or shorten in 15-second steps.
 
 More precise exercise replacement: if an exercise appears both free (e.g. warm-up) and structured (e.g. 5/3/1 with %), tick which rows should change. In the plan editor you can also tap a row's exercise to replace it directly.
 

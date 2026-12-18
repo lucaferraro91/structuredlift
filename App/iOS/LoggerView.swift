@@ -1,6 +1,6 @@
 // Übungsansicht im Training (ohne eigene Übersichtsseite):
 //   oben fix – Diagramm, Loggen (‹ Übung ⌄ › oder wischen, Satz, kg, Wdh., LOGGEN) mit der laufenden Satzpause daneben;
-//   unten umschaltbar und scrollbar – Pause (±30 s, Stopp), Verlauf (antippen öffnet das Training), Rekorde.
+//   unten umschaltbar und scrollbar – Pause (1/2/3 min, ±15 s, Stopp), Verlauf (antippen öffnet das Training), Rekorde.
 // In der Leiste: Puls, Optionen (Übung hinzufügen/überspringen, umbenennen, verwerfen) und «Beenden».
 import SwiftUI
 import StructuredliftCore
@@ -498,7 +498,7 @@ struct InputBox<Content: View>: View {
     }
 }
 
-/// Satzpause (unten im Reiter «Pause»): Restzeit gross mit Fortschritt, −30 s / +30 s, Stopp bzw. Start.
+/// Satzpause (unten im Reiter «Pause»): Restzeit gross mit Fortschritt, feste Pausen 1/2/3 min, −15 s / +15 s, Stopp bzw. Start.
 struct RestPanel: View {
     let timer: RestTimer
     let next: String?
@@ -523,9 +523,19 @@ struct RestPanel: View {
             } else {
                 Text("Keine Pause aktiv").font(Theme.heading(.title3)).foregroundStyle(Theme.muted)
             }
+            // Feste Pausen: starten die Pause neu mit 1, 2 oder 3 Minuten (auch während einer laufenden)
             HStack(spacing: 8) {
-                RestButton("−30 s") { timer.adjust(-30) }.disabled(!timer.isRunning)
-                RestButton("+30 s") { timer.adjust(30) }.disabled(!timer.isRunning)
+                ForEach([60, 120, 180], id: \.self) { sec in
+                    RestButton(Fmt.clock(TimeInterval(sec)), current: timer.isRunning && Int(timer.total.rounded()) == sec) {
+                        timer.start(sec, next: next)
+                    }
+                    .accessibilityLabel(Text("Pause \(sec / 60) min"))
+                }
+            }
+            .frame(maxWidth: .infinity)
+            HStack(spacing: 8) {
+                RestButton("−15 s") { timer.adjust(-15) }.disabled(!timer.isRunning)
+                RestButton("+15 s") { timer.adjust(15) }.disabled(!timer.isRunning)
                 if timer.isRunning {
                     RestButton("Stopp", prominent: true) { timer.stop() }.accessibilityLabel("Pause beenden")
                 } else if timer.finished {
@@ -618,19 +628,27 @@ struct NumberField: View {
 struct RestButton: View {
     let title: String
     var prominent = false
+    /// Gerade laufende feste Pause: dicker Rahmen und Uhr-Symbol (nicht nur Farbe).
+    var current = false
     let action: () -> Void
     @Environment(\.isEnabled) private var isEnabled
-    init(_ title: String, prominent: Bool = false, action: @escaping () -> Void) { self.title = title; self.prominent = prominent; self.action = action }
+    init(_ title: String, prominent: Bool = false, current: Bool = false, action: @escaping () -> Void) {
+        self.title = title; self.prominent = prominent; self.current = current; self.action = action
+    }
     var body: some View {
         Button(action: action) {
-            Text(title).font(Theme.heading(.subheadline)).monospacedDigit()
+            HStack(spacing: 4) {
+                if current { Image(systemName: "timer").font(.footnote.weight(.semibold)) }
+                Text(title).font(Theme.heading(.subheadline)).monospacedDigit()
+            }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .opacity(isEnabled ? 1 : 0.4)
                 .foregroundStyle(prominent ? Theme.accentText : Theme.text)
                 .background(prominent ? Theme.accent : Theme.panel, in: RoundedRectangle(cornerRadius: 8))
-                .overlay(RoundedRectangle(cornerRadius: 8).stroke(Theme.line))
+                .overlay(RoundedRectangle(cornerRadius: 8).stroke(current ? Theme.accent : Theme.line, lineWidth: current ? 2 : 1))
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(current ? .isSelected : [])
     }
 }
 
