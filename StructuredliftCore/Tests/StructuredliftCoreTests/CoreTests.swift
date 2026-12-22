@@ -329,3 +329,46 @@ enum XMLDocumentCheck {
     var log = TrainingLog(); log.exercises = [Exercise(id: dl, name: "Deadlift"), Exercise(id: raise, name: "Leg Raise")]
     #expect(StravaActivity.description(w, in: log).hasPrefix("A. Deadlift\n-----------\n1. 5 x 60 kg\n2. 3 x 100 kg\n3. 5 x 115 kg\n\nB. Leg Raise\n------------\n1. 8 x 76 kg\n"))
 }
+
+@Test func stravaFitExerciseNames() {
+    let c = { (n: String) in StravaFit.exercise(named: n) }
+    #expect(c("Squat") == .init(28, 6))
+    #expect(c("Bench Press") == .init(0, 1))
+    #expect(c("DB Bench Press") == .init(0, 6))
+    #expect(c("Incline Benchpress") == .init(0, 8))
+    #expect(c("Deadlift") == .init(8, 0))
+    #expect(c("Rumanian Deadlift") == .init(8, 23))
+    #expect(c("Overhead Press") == .init(24, 14))
+    #expect(c("Pull-Up") == .init(21, 38))
+    #expect(c("Latzug") == .init(21, 13))
+    #expect(c("Calf Raise On Legpress") == .init(1, 18))
+    #expect(c("Leg Press 45 grad") == .init(28, 0))
+    #expect(c("Trizeps Pushdowns") == .init(30, 39))
+    #expect(c("Legcurl seated") == .init(15, 0))
+    #expect(c("Facepulls") == .init(23, 5))
+    #expect(c("Brust-Dips") == .init(30, 2))
+    #expect(c("Plank") == .init(19))
+    #expect(c("Hip Adductor") == .init(11, 25))
+    #expect(c("Barbell Good Mornings") == .init(15, 2))
+    #expect(c("Völlig Eigene Übung") == .unknown)
+}
+
+@Test func stravaFitFile() throws {
+    let squat = Exercise(name: "Squat"), plank = Exercise(name: "Plank", isTimed: true)
+    let t0 = Date(timeIntervalSince1970: 1_766_400_000)
+    let w = Workout(name: "Beine", start: t0, end: t0.addingTimeInterval(1800), sets: [
+        LoggedSet(exerciseID: squat.id, date: t0.addingTimeInterval(120), reps: 5, weightKg: 100),
+        LoggedSet(exerciseID: squat.id, date: t0.addingTimeInterval(300), reps: 5, weightKg: 102.5),
+        LoggedSet(exerciseID: plank.id, date: t0.addingTimeInterval(900), reps: 0, weightKg: 0, durationS: 45),
+    ])
+    let log = TrainingLog(exercises: [squat, plank], workouts: [w])
+    let hr = (0..<30).map { StravaFile.HeartRate(date: t0.addingTimeInterval(Double($0) * 60), bpm: 90 + $0) }
+    let d = [UInt8](StravaFit.fit(w, in: log, heartRate: hr, kcal: 210))
+    #expect(d[0] == 14 && Array(d[8..<12]) == Array(".FIT".utf8))
+    #expect(StravaFit.crc(Array(d[0..<12])) == UInt16(d[12]) | UInt16(d[13]) << 8)
+    #expect(StravaFit.crc(d) == 0)   // CRC über alles inkl. Prüfsumme ergibt 0
+    let size = Int(d[4]) | Int(d[5]) << 8 | Int(d[6]) << 16 | Int(d[7]) << 24
+    #expect(size == d.count - 16)
+    if let out = ProcessInfo.processInfo.environment["FIT_OUT"] { try Data(d).write(to: URL(fileURLWithPath: out)) }
+    #expect(StravaFit.uploadFields(w, in: log).first! == ("data_type", "fit"))
+}

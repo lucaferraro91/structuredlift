@@ -27,11 +27,14 @@ final class StravaClient {
 
     enum Failure: LocalizedError {
         case notConnected, server(Int, String?), badResponse
+        /// Strava hat die Datei verarbeitet und abgelehnt (nicht als Duplikat) – sicher, es anders nochmals zu versuchen.
+        case fileRejected(String)
         var errorDescription: String? {
             switch self {
             case .notConnected: L("Nicht mit Strava verbunden.")
             case .server(let code, let msg): L("Strava antwortet mit Fehler \(code)") + (msg.map { ": \($0)" } ?? ".")
             case .badResponse: L("Unerwartete Antwort von Strava.")
+            case .fileRejected(let msg): msg
             }
         }
     }
@@ -67,15 +70,22 @@ final class StravaClient {
 
     // MARK: Hochladen
 
-    /// Training hochladen; gibt die Strava-ID zurück. Mit Pulsverlauf als Datei (TCX), sonst als
-    /// manuelle Aktivität. Sportart ist in beiden Fällen Krafttraining, die Sätze stehen in der Beschreibung.
+    /// Training hochladen; gibt die Strava-ID zurück. Zuerst als FIT-Datei mit echten Übungen (Strava zeigt sie
+    /// im Trainingsprotokoll und in der Muskelkarte) und, falls vorhanden, dem Pulsverlauf. Lehnt Strava die Datei ab,
+    /// wie bisher: mit Puls als TCX, sonst als manuelle Aktivität. Die Sätze stehen immer auch in der Beschreibung.
     @discardableResult
     func upload(_ w: Workout, log: TrainingLog, unit: WeightUnit,
                 heartRate: [StravaFile.HeartRate] = [], kcal: Double? = nil) async throws -> Int {
         busy = true
         defer { busy = false }
-        let id = heartRate.isEmpty ? try await uploadManual(w, log: log, unit: unit)
-                                   : try await uploadFile(w, log: log, unit: unit, heartRate: heartRate, kcal: kcal)
+        let id: Int
+        do {
+            id = try await uploadFile(w, log: log, unit: unit, heartRate: heartRate, kcal: kcal, fit: true)
+        } catch Failure.fileRejected, Failure.server(400, _), Failure.server(422, _) {
+            // Strava nimmt die FIT-Datei nicht an: wie bisher hochladen (TCX mit Puls bzw. manuell)
+            id = heartRate.isEmpty ? try await uploadManual(w, log: log, unit: unit)
+                                   : try await uploadFile(w, log: log, unit: unit, heartRate: heartRate, kcal: kcal, fit: false)
+        }
         uploaded[w.id] = id
         if let d = try? JSONEncoder().encode(uploaded) { UserDefaults.standard.set(d, forKey: "stravaUploads") }
         return id
@@ -93,13 +103,15 @@ final class StravaClient {
         return id
     }
 
-    /// Datei hochladen, warten bis Strava sie verarbeitet hat, dann Sportart auf Krafttraining setzen.
+    /// Datei (FIT oder TCX) hochladen, warten bis Strava sie verarbeitet hat, dann Sportart auf Krafttraining setzen.
     private func uploadFile(_ w: Workout, log: TrainingLog, unit: WeightUnit,
-                            heartRate: [StravaFile.HeartRate], kcal: Double?) async throws -> Int {
-        let file = StravaFile.tcx(w, heartRate: heartRate, kcal: kcal)
+                            heartRate: [StravaFile.HeartRate], kcal: Double?, fit: Bool) async throws -> Int {
+        let file = fit ? StravaFit.fit(w, in: log, heartRate: heartRate, kcal: kcal) : StravaFile.tcx(w, heartRate: heartRate, kcal: kcal)
+        let fields = fit ? StravaFit.uploadFields(w, in: log, unit: unit, words: Self.words)
+                         : StravaFile.uploadFields(w, in: log, unit: unit, words: Self.words)
         let boundary = "structuredlift-\(UUID().uuidString)"
-        let body = StravaFile.multipart(fields: StravaFile.uploadFields(w, in: log, unit: unit, words: Self.words), file: file,
-                                        filename: "structuredlift.tcx", boundary: boundary)
+        let body = StravaFile.multipart(fields: fields, file: file, filename: fit ? "structuredlift.fit" : "structuredlift.tcx",
+                                        boundary: boundary, contentType: fit ? "application/octet-stream" : "application/xml")
         func send(_ t: StravaToken) async throws -> (Int, Data) {
             var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/uploads")!)
             r.httpMethod = "POST"
@@ -126,7 +138,8 @@ final class StravaClient {
             tries += 1
         }
         guard let activity = up.activityID ?? up.duplicateOf else {
-            throw Failure.server(0, up.error ?? L("Strava hat die Datei noch nicht verarbeitet – später nochmals versuchen."))
+            if let e = up.error { throw Failure.fileRejected(e) }
+            throw Failure.server(0, L("Strava hat die Datei noch nicht verarbeitet – später nochmals versuchen."))
         }
         // Sportart (aus der Datei «Workout») auf Krafttraining setzen; Fehler hier sind nicht schlimm
         var r = URLRequest(url: URL(string: "https://www.strava.com/api/v3/activities/\(activity)")!)

@@ -49,7 +49,7 @@ FORTSCHRITT
 • Verlauf aller Trainings nach Monat, mit Volumen, Sätzen und Bestleistungen.
 
 STRAVA (OPTIONAL)
-• Trainings auf Wunsch als Krafttraining zu Strava hochladen, mit allen Sätzen in der Beschreibung.
+• Trainings auf Wunsch als Krafttraining zu Strava hochladen, mit allen Übungen und Sätzen.
 
 DEINE DATEN
 • Kein Konto, keine Werbung, keine Analyse. Alles bleibt auf deinem iPhone.
@@ -62,17 +62,13 @@ DEINE DATEN
 Kraft,Gym,Fitness,Hantel,Logbuch,Workout,Sätze,Wiederholungen,1RM,Bankdrücken,Kniebeuge,Kreuzheben
 ```
 
-**Neu in dieser Version** (0.1.3):
+**Neu in dieser Version** (0.1.4):
 ```
-Übung wechseln per Wischen: Im Training einfach über dem Loggen-Feld nach links oder rechts wischen – die Pfeile gibt es weiterhin.
+Strava mit echten Übungen: Hochgeladene Trainings enthalten jetzt jede Übung mit Sätzen, Wiederholungen und Gewicht. Strava zeigt sie im Trainingsprotokoll und in der Muskelkarte. In der Beschreibung stehen die Sätze weiterhin auch als Text.
 
-Satzpause schneller wählen: Knöpfe für 1, 2 und 3 Minuten; verlängern und verkürzen jetzt in 15-Sekunden-Schritten.
-
-Übung ersetzen, genauer: Kommt eine Übung frei (z. B. zum Aufwärmen) und strukturiert (z. B. 5/3/1 mit %) vor, kreuzt du an, welche Zeilen wechseln. Im Plan-Editor lässt sich die Übung einer Zeile auch direkt antippen und ersetzen.
-
-Neue Hilfe unter Einstellungen: Pläne erstellen, importieren und exportieren – und wie man Pläne im Texteditor schreibt.
+Übung überspringen, genauer: Schon geloggte Sätze bleiben im Training (Verlauf, Apple Health, Strava) – übersprungen werden nur die offenen Sätze.
 ```
-(0.1.2: Ordner und Pläne duplizieren, Übung ersetzen. 0.1.1: Strava – Sätze im Format «1. 5 x 60 kg» mit Einheit. 0.1.0: Erste öffentliche Version.)
+(0.1.3: Übung wechseln per Wischen, Satzpause 1/2/3 min, Übung genauer ersetzen, Hilfe zu Plänen. 0.1.2: Ordner und Pläne duplizieren, Übung ersetzen. 0.1.1: Strava – Sätze im Format «1. 5 x 60 kg» mit Einheit. 0.1.0: Erste öffentliche Version.)
 
 ---
 
@@ -96,19 +92,15 @@ Structuredlift is a training log for strength training – fast at the gym, clea
 • Apple Watch: heart rate and energy live, haptic at the end of the rest, saved to Apple Health as a strength workout.
 • Plans with sets, reps and percentages of your training max, including AMRAP sets. Comes with 140+ exercises, a full-body plan and a complete 5/3/1 cycle.
 • Progress charts over years: max weight, estimated 1RM, volume. Rep-max records.
-• Optional upload to Strava with all sets in the description.
+• Optional upload to Strava with all exercises and sets.
 • No account, no ads, no analytics. Your data stays on your iPhone. CSV import and export.
 ```
 
-**What's New** (0.1.3):
+**What's New** (0.1.4):
 ```
-Swipe to switch exercises: during a workout, just swipe left or right over the log card – the arrows are still there.
+Strava with real exercises: uploaded workouts now include every exercise with sets, reps and weight. Strava shows them in the workout log and the muscle map. The sets are still listed as text in the description too.
 
-Quicker rest times: buttons for 1, 2 and 3 minutes; extend or shorten in 15-second steps.
-
-More precise exercise replacement: if an exercise appears both free (e.g. warm-up) and structured (e.g. 5/3/1 with %), tick which rows should change. In the plan editor you can also tap a row's exercise to replace it directly.
-
-New help in Settings: creating, importing and exporting plans – and how to write plans in a text editor.
+Skipping an exercise, more precise: sets you already logged stay in the workout (history, Apple Health, Strava) – only the open sets are skipped.
 ```
 
 **Keywords** (89):
@@ -136,7 +128,7 @@ strength,gym,lifting,weightlifting,barbell,log,workout,sets,reps,1RM,bench,squat
 No account is required. On the "Workout" tab tap "Start free workout", type any exercise name (e.g. "Squat") or pick one of the built-in exercises, then log sets with the LOG button. Ready-made plans (e.g. "531 First Set Last") are in the "Plans" section; new plans via "New plan".
 The Apple Watch app starts automatically with a workout when "Start Apple Watch too" is on (Settings).
 Health data (heart rate, active energy) is only read during a workout and the workout is saved to Apple Health; it is never sent to a server.
-Strava upload is optional (Settings → Connect with Strava) and only sends the finished workout (duration and sets as text) to the user's own Strava account. The OAuth code exchange goes through structuredride.com/api/strava/token (keeps the client secret out of the app; nothing is stored).
+Strava upload is optional (Settings → Connect with Strava) and only sends the finished workout (duration, heart rate if available, and the sets – as a FIT file and as text) to the user's own Strava account. The OAuth code exchange goes through structuredride.com/api/strava/token (keeps the client secret out of the app; nothing is stored).
 The app is available in English and German (follows the device language; English for all other languages). Labels above are the English ones.
 ```
 

@@ -60,13 +60,14 @@ public enum StravaFile {
     }
 
     /// Formular für POST /api/v3/uploads (multipart/form-data) – Felder und die Datei.
-    public static func multipart(fields: [(String, String)], file: Data, filename: String, boundary: String) -> Data {
+    public static func multipart(fields: [(String, String)], file: Data, filename: String, boundary: String,
+                                 contentType: String = "application/xml") -> Data {
         var d = Data()
         func add(_ s: String) { d.append(Data(s.utf8)) }
         for (k, v) in fields {
             add("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n")
         }
-        add("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\nContent-Type: application/xml\r\n\r\n")
+        add("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(filename)\"\r\nContent-Type: \(contentType)\r\n\r\n")
         d.append(file)
         add("\r\n--\(boundary)--\r\n")
         return d
