@@ -62,13 +62,13 @@ DEINE DATEN
 Kraft,Gym,Fitness,Hantel,Logbuch,Workout,Sätze,Wiederholungen,1RM,Bankdrücken,Kniebeuge,Kreuzheben
 ```
 
-**Neu in dieser Version** (0.1.4):
+**Neu in dieser Version** (0.1.5):
 ```
-Strava mit echten Übungen: Hochgeladene Trainings enthalten jetzt jede Übung mit Sätzen, Wiederholungen und Gewicht. Strava zeigt sie im Trainingsprotokoll und in der Muskelkarte. In der Beschreibung stehen die Sätze weiterhin auch als Text.
+Zurück ins laufende Training: Solange ein Training läuft, steht oben in Ordnern, Verlauf und Übungen eine Leiste – ein Tipp bringt dich direkt zur aktuellen Übung.
 
-Übung überspringen, genauer: Schon geloggte Sätze bleiben im Training (Verlauf, Apple Health, Strava) – übersprungen werden nur die offenen Sätze.
+Neue Übungen auch unter «Übungen» anlegen: mit + oben rechts oder direkt aus der Suche.
 ```
-(0.1.3: Übung wechseln per Wischen, Satzpause 1/2/3 min, Übung genauer ersetzen, Hilfe zu Plänen. 0.1.2: Ordner und Pläne duplizieren, Übung ersetzen. 0.1.1: Strava – Sätze im Format «1. 5 x 60 kg» mit Einheit. 0.1.0: Erste öffentliche Version.)
+(0.1.4: Strava mit echten Übungen, Übung überspringen genauer. 0.1.3: Übung wechseln per Wischen, Satzpause 1/2/3 min, Übung genauer ersetzen, Hilfe zu Plänen. 0.1.2: Ordner und Pläne duplizieren, Übung ersetzen. 0.1.1: Strava – Sätze im Format «1. 5 x 60 kg» mit Einheit. 0.1.0: Erste öffentliche Version.)
 
 ---
 
@@ -96,11 +96,11 @@ Structuredlift is a training log for strength training – fast at the gym, clea
 • No account, no ads, no analytics. Your data stays on your iPhone. CSV import and export.
 ```
 
-**What's New** (0.1.4):
+**What's New** (0.1.5):
 ```
-Strava with real exercises: uploaded workouts now include every exercise with sets, reps and weight. Strava shows them in the workout log and the muscle map. The sets are still listed as text in the description too.
+Back to your workout: while a workout is running, a bar at the top of folders, history and exercises takes you straight back to the current exercise.
 
-Skipping an exercise, more precise: sets you already logged stay in the workout (history, Apple Health, Strava) – only the open sets are skipped.
+Create new exercises under "Exercises" too: with + at the top right or right from the search.
 ```
 
 **Keywords** (89):
