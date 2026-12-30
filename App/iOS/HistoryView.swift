@@ -51,6 +51,7 @@ struct HistoryView: View {
                     }
                 }
             }
+            .activeWorkoutBar(store)
             .searchable(text: $search, prompt: "Training oder Übung suchen")
             .navigationTitle("Verlauf")
             .deleteWorkoutDialog(store: store, workout: $deleting)
@@ -138,6 +139,7 @@ struct WorkoutDetail: View {
                 }
             }
         }
+        .activeWorkoutBar(store)
         .navigationTitle(workout.name.isEmpty ? L("Training") : workout.name)
         .navigationBarTitleDisplayMode(.inline)
         .deleteWorkoutDialog(store: store, workout: $deleting) {

@@ -105,6 +105,7 @@ struct PlanBrowser: View {
                 }
             }
         }
+        .activeWorkoutBar(store, hidden: path.isEmpty)   // auf der ersten Seite steht schon «Weiter: …»
         .navigationTitle(path.last ?? L("Training"))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

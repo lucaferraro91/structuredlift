@@ -1578,6 +1578,22 @@
         }
       }
     },
+    "Gibt es die Übung schon, öffnet sie sich." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gibt es die Übung schon, öffnet sie sich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the exercise already exists, it opens."
+          }
+        }
+      }
+    },
     "Heute" : {
       "localizations" : {
         "de" : {
@@ -1978,6 +1994,22 @@
         }
       }
     },
+    "Laufendes Training %@, %lld von %lld Sätzen" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufendes Training %@, %lld von %lld Sätzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Workout in progress %@, %lld of %lld sets"
+          }
+        }
+      }
+    },
     "Laufendes Training fortsetzen" : {
       "localizations" : {
         "de" : {
@@ -2154,6 +2186,22 @@
         }
       }
     },
+    "Name, z. B. Kniebeuge" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name, z. B. Kniebeuge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name, e.g. Squat"
+          }
+        }
+      }
+    },
     "Name, z. B. Week 1" : {
       "localizations" : {
         "de" : {
@@ -2198,6 +2246,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add new workouts"
+          }
+        }
+      }
+    },
+    "Neue Übung" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Übung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New exercise"
           }
         }
       }
@@ -4054,6 +4118,38 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recently trained first"
+          }
+        }
+      }
+    },
+    "Zurück" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        }
+      }
+    },
+    "Zurück zur aktuellen Übung" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurück zur aktuellen Übung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back to the current exercise"
           }
         }
       }

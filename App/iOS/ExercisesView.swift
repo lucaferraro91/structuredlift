@@ -7,6 +7,9 @@ struct ExercisesView: View {
     let store: LiftStore
     @State private var search = ""
     @State private var sortByName = false
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var created: Exercise?
 
     private var list: [Exercise] {
         let q = search.trimmingCharacters(in: .whitespaces)
@@ -19,6 +22,14 @@ struct ExercisesView: View {
         NavigationStack {
             WebList {
                 if store.loaded && store.log.exercises.isEmpty { EmptyLogHint() }
+                let q = search.trimmingCharacters(in: .whitespaces)
+                if !q.isEmpty && store.log.exercise(named: q) == nil {
+                    Section {
+                        Button { create(q) } label: {
+                            Label("Neue Übung «\(q)» anlegen", systemImage: "plus.circle.fill")
+                        }
+                    }
+                }
                 Section {
                     ForEach(list) { ex in
                         NavigationLink { ExerciseDetail(store: store, exercise: ex) } label: {
@@ -35,9 +46,19 @@ struct ExercisesView: View {
                     if !list.isEmpty { Hdr(sortByName ? "Alphabetisch" : "Zuletzt trainiert zuerst") }
                 }
             }
+            .activeWorkoutBar(store)
             .searchable(text: $search, prompt: "Übung suchen")
             .navigationTitle("Übungen")
+            .navigationDestination(item: $created) { ex in ExerciseDetail(store: store, exercise: ex) }
+            .alert("Neue Übung", isPresented: $naming) {
+                TextField("Name, z. B. Kniebeuge", text: $newName)
+                Button("Anlegen") { create(newName) }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { Text("Gibt es die Übung schon, öffnet sie sich.") }
             .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { newName = ""; naming = true } label: { Label("Neue Übung", systemImage: "plus") }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Picker("Sortieren", selection: $sortByName) {
@@ -48,6 +69,14 @@ struct ExercisesView: View {
                 }
             }
         }
+    }
+
+    /// Neue Übung anlegen (oder die vorhandene mit diesem Namen) und gleich öffnen.
+    private func create(_ name: String) {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty else { return }
+        search = ""
+        created = store.addExercise(named: n)
     }
 }
 
@@ -74,6 +103,7 @@ struct ExerciseDetail: View {
                 }
             }
         }
+        .activeWorkoutBar(store)
         .navigationTitle(ex.name)
         .navigationBarTitleDisplayMode(.inline)
     }

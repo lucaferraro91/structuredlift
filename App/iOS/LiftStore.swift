@@ -44,6 +44,8 @@ final class LiftStore {
     let strava = StravaClient()
     /// Navigation im Tab «Training» (Ordner → Plan → Training → Übung).
     var trainingPath: [TrainingRoute] = []
+    /// Gewählter Tab (die Leiste «Laufendes Training» wechselt von überall zum Training).
+    var tab: AppTab = .training
     /// Eben gespeichertes Training (Zusammenfassung anzeigen).
     var lastSaved: Workout?
     /// Pläne in Ordnern.
@@ -322,6 +324,14 @@ final class LiftStore {
         trainingPath.append(currentEntryID.map { .exercise($0) } ?? .workout)
     }
 
+    /// Aus einem beliebigen Tab oder Ordner zurück ins laufende Training (Leiste oben).
+    /// Ersetzt den Weg im Tab Training, damit «zurück» auf die erste Seite führt und sich nichts stapelt.
+    func jumpToActive() {
+        guard active != nil else { return }
+        tab = .training
+        trainingPath = [currentEntryID.map { .exercise($0) } ?? .workout]
+    }
+
     /// Gespeichertes Training endgültig löschen (in Health/auf Strava bleibt es).
     func deleteWorkout(_ id: UUID) async {
         var l = log
@@ -462,9 +472,16 @@ extension ActiveWorkout.SetEntry {
     }
 }
 
+enum AppTab: Hashable { case training, history, exercises, settings }
+
 enum TrainingRoute: Hashable {
     case folder([String])
     case plan(UUID)
     case workout
     case exercise(UUID)
+
+    /// Ansicht des laufenden Trainings (Übung oder Übersicht).
+    var isWorkout: Bool {
+        switch self { case .workout, .exercise: true; default: false }
+    }
 }

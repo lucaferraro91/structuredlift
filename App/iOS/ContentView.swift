@@ -6,15 +6,15 @@ struct ContentView: View {
     @State private var store = LiftStore()
 
     var body: some View {
-        TabView {
+        TabView(selection: $store.tab) {
             TrainingHome(store: store)
-                .tabItem { Label("Training", systemImage: "dumbbell") }
+                .tabItem { Label("Training", systemImage: "dumbbell") }.tag(AppTab.training)
             HistoryView(store: store)
-                .tabItem { Label("Verlauf", systemImage: "calendar") }
+                .tabItem { Label("Verlauf", systemImage: "calendar") }.tag(AppTab.history)
             ExercisesView(store: store)
-                .tabItem { Label("Übungen", systemImage: "list.bullet.rectangle") }
+                .tabItem { Label("Übungen", systemImage: "list.bullet.rectangle") }.tag(AppTab.exercises)
             SettingsView(store: store)
-                .tabItem { Label("Einstellungen", systemImage: "gearshape") }
+                .tabItem { Label("Einstellungen", systemImage: "gearshape") }.tag(AppTab.settings)
         }
         .task { await store.load() }
     }
@@ -82,6 +82,50 @@ struct EmptyLogHint: View {
             Label("Noch keine Trainings. Starte oben dein erstes oder importiere bisherige Trainings unter «Einstellungen» – deine Daten bleiben auf diesem iPhone.",
                   systemImage: "square.and.arrow.down")
                 .foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+/// Feste Leiste oben, solange ein Training läuft: ein Tipp führt aus jedem Tab und jeder Tiefe zurück zur aktuellen Übung.
+struct ActiveWorkoutBar: View {
+    let store: LiftStore
+    let workout: ActiveWorkout
+
+    var body: some View {
+        Button { store.jumpToActive() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "figure.strengthtraining.traditional").font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.accentText)
+                    .frame(width: 30, height: 30)
+                    .background(Theme.accent, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Laufendes Training").font(Theme.text(.caption, .semibold)).foregroundStyle(Theme.muted)
+                    Text(workout.name).font(Theme.heading(.subheadline)).foregroundStyle(Theme.text).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text("\(workout.doneCount)/\(workout.setCount)").font(Theme.text(.caption, .semibold)).monospacedDigit()
+                    .foregroundStyle(Theme.muted)
+                Text("Zurück").font(Theme.text(.subheadline, .semibold)).foregroundStyle(Theme.accent)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(Theme.accent)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .background(Theme.panel2, in: RoundedRectangle(cornerRadius: 14))
+            .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.line))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16).padding(.bottom, 6)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Laufendes Training \(workout.name), \(workout.doneCount) von \(workout.setCount) Sätzen")
+        .accessibilityHint("Zurück zur aktuellen Übung")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+extension View {
+    /// Leiste «Laufendes Training» oben über der Navigation (nur solange ein Training läuft).
+    func activeWorkoutBar(_ store: LiftStore, hidden: Bool = false) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            if let a = store.active, !hidden { ActiveWorkoutBar(store: store, workout: a) }
         }
     }
 }
